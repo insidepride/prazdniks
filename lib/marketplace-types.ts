@@ -1,0 +1,50 @@
+export type CategoryId =
+  | "venues"
+  | "entertainment"
+  | "food"
+  | "decor"
+  | "media";
+
+export type RequestStatus =
+  | "submitted"
+  | "awaiting_vendors"
+  | "partially_confirmed"
+  | "confirmed"
+  | "needs_replacement"
+  | "completed"
+  | "cancelled";
+
+export type Service = {
+  id: string;
+  title: string;
+  provider: string;
+  category: CategoryId;
+  summary: string;
+  priceFrom: number;
+  duration: string;
+  coverage: string;
+  inclusions: string[];
+  accent: string;
+  glyph: string;
+};
+
+export type EventDraft = {
+  eventType: string;
+  date: string;
+  guests: number;
+  childAge: number;
+  budget: number;
+  district: string;
+  categories: CategoryId[];
+};
+
+export type DemoInquiry = {
+  id: string;
+  createdAt: string;
+  customer: string;
+  event: string;
+  date: string;
+  total: number;
+  itemCount: number;
+  status: RequestStatus;
+};
