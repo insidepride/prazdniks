@@ -33,12 +33,15 @@ import {
   defaultDraft,
   demoInquiries,
   demoServices,
+  demoVendorResponses,
 } from "@/lib/demo-data";
 import type {
   CategoryId,
+  DemoInquiry,
   EventDraft,
   RequestStatus,
   Service,
+  VendorResponseStatus,
 } from "@/lib/marketplace-types";
 
 type Screen = "home" | "builder" | "catalog" | "cart" | "success" | "admin";
@@ -77,6 +80,22 @@ const statusMeta: Record<RequestStatus, { label: string; tone: string }> = {
   },
   completed: { label: "Завершена", tone: "bg-zinc-100 text-zinc-700" },
   cancelled: { label: "Отменена", tone: "bg-zinc-100 text-zinc-500" },
+};
+
+const vendorStatusMeta: Record<
+  VendorResponseStatus,
+  { label: string; tone: string }
+> = {
+  awaiting: { label: "Ждём ответ", tone: "bg-amber-100 text-amber-900" },
+  confirmed: {
+    label: "Подтверждено",
+    tone: "bg-emerald-100 text-emerald-900",
+  },
+  declined: { label: "Отказ", tone: "bg-rose-100 text-rose-900" },
+  replacement: {
+    label: "Ищем замену",
+    tone: "bg-violet-100 text-violet-900",
+  },
 };
 
 export function EventMarketplace() {
@@ -1406,6 +1425,66 @@ function SuccessScreen({
 
 function AdminScreen({ onBack }: { onBack: () => void }) {
   const [selected, setSelected] = useState(demoInquiries[0]);
+  const [vendorResponses, setVendorResponses] = useState(demoVendorResponses);
+
+  const selectedResponses = vendorResponses.filter(
+    (response) => response.inquiryId === selected.id,
+  );
+
+  function inquiryStatus(inquiry: DemoInquiry): RequestStatus {
+    const responses = vendorResponses.filter(
+      (response) => response.inquiryId === inquiry.id,
+    );
+    if (!responses.length) return inquiry.status;
+    if (responses.every((response) => response.status === "confirmed")) {
+      return "confirmed";
+    }
+    if (
+      responses.some(
+        (response) =>
+          response.status === "declined" || response.status === "replacement",
+      )
+    ) {
+      return "needs_replacement";
+    }
+    if (responses.some((response) => response.status === "confirmed")) {
+      return "partially_confirmed";
+    }
+    return "awaiting_vendors";
+  }
+
+  function updateVendorResponse(
+    id: string,
+    status: VendorResponseStatus,
+  ) {
+    setVendorResponses((current) =>
+      current.map((response) =>
+        response.id === id
+          ? {
+              ...response,
+              status,
+              respondBy:
+                status === "confirmed"
+                  ? "подтверждено оператором"
+                  : status === "declined"
+                    ? "исполнитель отказал"
+                    : status === "replacement"
+                      ? "оператор ищет замену"
+                      : response.respondBy,
+              provider:
+                response.status === "replacement" && status === "confirmed"
+                  ? "Демо-исполнитель на замену"
+                  : response.provider,
+            }
+          : response,
+      ),
+    );
+  }
+
+  const selectedStatus = inquiryStatus(selected);
+  const confirmedCount = selectedResponses.filter(
+    (response) => response.status === "confirmed",
+  ).length;
   return (
     <main className="min-h-[calc(100vh-72px)] bg-[#f2f3f7] p-4 sm:p-6">
       <div className="mx-auto max-w-[1380px] overflow-hidden rounded-[28px] border border-zinc-200 bg-white shadow-[0_24px_80px_rgba(23,23,55,.1)]">
@@ -1443,18 +1522,18 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
               <AdminNav
                 icon={<UsersRound size={17} />}
                 label="Подрядчики"
-                count="0"
+                count={String(demoServices.length)}
               />
               <AdminNav
                 icon={<PackageCheck size={17} />}
                 label="Услуги"
-                count="6"
+                count={String(demoServices.length)}
               />
             </nav>
             <div className="mt-8 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-xs leading-5 text-violet-900">
-              <strong className="block">Следующий этап</strong>
-              Подключить роли, аудит изменений и уведомления только после выбора
-              инфраструктуры.
+              <strong className="block">Рабочая схема MVP</strong>
+              Система раздаёт позиции подрядчикам, оператор подключается при
+              отказе или просрочке ответа.
             </div>
           </aside>
           <section className="min-w-0 p-4 sm:p-7">
@@ -1469,7 +1548,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                 <Filter size={16} /> Фильтры
               </button>
             </div>
-            <div className="mt-6 grid gap-4 xl:grid-cols-[1fr_360px]">
+            <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1fr)_440px]">
               <div className="overflow-hidden rounded-[22px] border border-zinc-200">
                 <div className="hidden grid-cols-[1fr_150px_150px_52px] gap-4 border-b border-zinc-200 bg-zinc-50 px-5 py-3 text-[10px] font-black uppercase tracking-[.12em] text-zinc-400 sm:grid">
                   <span>Заявка</span>
@@ -1478,7 +1557,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                   <span />
                 </div>
                 {demoInquiries.map((inquiry) => {
-                  const meta = statusMeta[inquiry.status];
+                  const meta = statusMeta[inquiryStatus(inquiry)];
                   const active = inquiry.id === selected.id;
                   return (
                     <button
@@ -1515,9 +1594,9 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                     {selected.id}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-black ${statusMeta[selected.status].tone}`}
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-black ${statusMeta[selectedStatus].tone}`}
                   >
-                    {statusMeta[selected.status].label}
+                    {statusMeta[selectedStatus].label}
                   </span>
                 </div>
                 <h3 className="mt-5 text-2xl font-black">{selected.event}</h3>
@@ -1539,30 +1618,103 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                   />
                 </div>
                 <div className="mt-6">
-                  <p className="text-[10px] font-black uppercase tracking-[.13em] text-white/40">
-                    Проверка поставщиков
-                  </p>
-                  <ul className="mt-3 space-y-3 text-sm">
-                    <li className="flex items-center gap-3">
-                      <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-400/15 text-emerald-300">
-                        <Check size={13} />
-                      </span>
-                      Один ответ получен
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <span className="grid h-6 w-6 place-items-center rounded-full bg-amber-400/15 text-amber-300">
-                        <Clock3 size={13} />
-                      </span>
-                      Два ответа ожидаются
-                    </li>
-                  </ul>
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] font-black uppercase tracking-[.13em] text-white/40">
+                        Позиции подрядчиков
+                      </p>
+                      <p className="mt-1 text-xs text-white/55">
+                        Подтверждено {confirmedCount} из {selectedResponses.length}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-white/10 px-2.5 py-1 text-[10px] font-black">
+                      SLA ответа: 2 часа
+                    </span>
+                  </div>
+                  <div className="mt-4 space-y-3">
+                    {selectedResponses.map((response) => {
+                      const responseMeta = vendorStatusMeta[response.status];
+                      return (
+                        <article
+                          key={response.id}
+                          className="rounded-2xl border border-white/10 bg-white/6 p-4"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-black leading-5">
+                                {response.service}
+                              </p>
+                              <p className="mt-1 text-xs text-white/50">
+                                {response.provider} · от {money.format(response.priceFrom)}
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-[10px] font-black ${responseMeta.tone}`}
+                            >
+                              {responseMeta.label}
+                            </span>
+                          </div>
+                          <p className="mt-3 flex items-center gap-2 text-[11px] text-white/45">
+                            <Clock3 size={12} /> {response.respondBy}
+                          </p>
+                          {response.status === "awaiting" && (
+                            <div className="mt-3 grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                className="rounded-xl bg-white px-3 py-2 text-xs font-black text-[#17172b]"
+                                onClick={() =>
+                                  updateVendorResponse(response.id, "confirmed")
+                                }
+                              >
+                                Подтвердить
+                              </button>
+                              <button
+                                type="button"
+                                className="rounded-xl bg-white/10 px-3 py-2 text-xs font-black text-white"
+                                onClick={() =>
+                                  updateVendorResponse(response.id, "declined")
+                                }
+                              >
+                                Отметить отказ
+                              </button>
+                            </div>
+                          )}
+                          {response.status === "declined" && (
+                            <button
+                              type="button"
+                              className="mt-3 w-full rounded-xl bg-rose-500 px-3 py-2 text-xs font-black text-white"
+                              onClick={() =>
+                                updateVendorResponse(response.id, "replacement")
+                              }
+                            >
+                              Подобрать замену
+                            </button>
+                          )}
+                          {response.status === "replacement" && (
+                            <button
+                              type="button"
+                              className="mt-3 w-full rounded-xl bg-violet-400 px-3 py-2 text-xs font-black text-violet-950"
+                              onClick={() =>
+                                updateVendorResponse(response.id, "confirmed")
+                              }
+                            >
+                              Назначить демо-исполнителя
+                            </button>
+                          )}
+                          {response.status === "confirmed" && (
+                            <p className="mt-3 flex items-center gap-2 text-xs font-bold text-emerald-300">
+                              <Check size={13} /> Ответ зафиксирован
+                            </p>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
                 </div>
-                <button className="mt-7 w-full rounded-xl bg-white px-4 py-3 text-sm font-black text-[#17172b]">
-                  Открыть карточку
-                </button>
-                <p className="mt-3 text-center text-[10px] text-white/35">
-                  Кнопка показана для UX-проверки
-                </p>
+                <div className="mt-5 rounded-2xl border border-sky-300/15 bg-sky-300/8 p-4 text-xs leading-5 text-sky-100">
+                  Клиент получит единое подтверждение только после согласования
+                  всех позиций. До этого бронь не считается созданной.
+                </div>
               </aside>
             </div>
           </section>

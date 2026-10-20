@@ -48,3 +48,19 @@ export type DemoInquiry = {
   itemCount: number;
   status: RequestStatus;
 };
+
+export type VendorResponseStatus =
+  | "awaiting"
+  | "confirmed"
+  | "declined"
+  | "replacement";
+
+export type DemoVendorResponse = {
+  id: string;
+  inquiryId: string;
+  service: string;
+  provider: string;
+  priceFrom: number;
+  respondBy: string;
+  status: VendorResponseStatus;
+};
