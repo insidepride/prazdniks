@@ -89,6 +89,14 @@ function quantityLabel(model: "hourly" | "per_guest", value: number) {
   return `${value} гостей`;
 }
 
+function serviceImage(service: Service) {
+  if (service.category === "venues") return "/images/venue-loft.png";
+  if (service.category === "entertainment" || service.category === "food") {
+    return "/images/entertainment-catering.png";
+  }
+  return null;
+}
+
 const statusMeta: Record<RequestStatus, { label: string; tone: string }> = {
   submitted: { label: "Получена", tone: "bg-sky-50 text-sky-700" },
   awaiting_vendors: {
@@ -514,38 +522,39 @@ function HomeScreen({
 }) {
   return (
     <main>
-      <section className="relative overflow-hidden bg-white">
-        <div className="hero-orb hero-orb-one" />
-        <div className="hero-orb hero-orb-two" />
-        <div className="mx-auto grid min-h-[650px] max-w-[1240px] items-center gap-12 px-5 py-16 lg:grid-cols-[1.04fr_.96fr] lg:px-8 lg:py-20">
+      <section className="relative isolate overflow-hidden bg-[#160f22] text-white">
+        <img
+          src="/images/prazdniks-hero.png"
+          alt="Демонстрационный образ праздника в светлом лофте"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[62%_center]"
+        />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(20,11,32,.97)_0%,rgba(28,15,43,.87)_42%,rgba(18,11,30,.18)_76%,rgba(18,11,30,.35)_100%)]" />
+        <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-[#160f22]/70 to-transparent" />
+        <div className="mx-auto grid min-h-[720px] max-w-[1320px] items-center gap-12 px-5 py-16 lg:grid-cols-[.9fr_1.1fr] lg:px-10 lg:py-20">
           <div className="relative z-10">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-100 bg-violet-50/80 px-3.5 py-2 text-xs font-bold text-violet-700">
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white backdrop-blur">
               <MapPin size={14} /> Архангельск · первый пилотный город
             </div>
-            <h1 className="max-w-[730px] text-[clamp(3.2rem,7vw,6.7rem)] font-black leading-[.94] tracking-normal text-[#15152b]">
-              Праздник
+            <h1 className="max-w-[760px] text-[clamp(3.35rem,7vw,7.2rem)] font-black leading-[.9] tracking-normal text-white">
+              Весь праздник.
               <br />
-              <span className="text-gradient">складывается</span>
-              <br />
-              из деталей
+              <span className="font-serif font-normal italic text-[#ffad8c]">В одном месте.</span>
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-8 text-zinc-600">
-              Выберите услуги независимых исполнителей, держите бюджет под
-              контролем и отправьте одну заявку вместо десятка разрозненных
-              переписок.
+            <p className="mt-7 max-w-xl text-lg leading-8 text-white/72">
+              Площадки, еда, ведущие, декор и техника — соберите событие по своему сценарию и отправьте одну понятную заявку.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <button className="primary-button" onClick={onStart}>
                 Собрать событие <ArrowRight size={18} />
               </button>
               <button
-                className="secondary-button"
+                className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-black text-white backdrop-blur transition hover:bg-white/20"
                 onClick={() => onCatalog("all")}
               >
                 Посмотреть демо-каталог
               </button>
             </div>
-            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-zinc-600">
+            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-white/70">
               <TrustPoint
                 icon={<ShieldCheck size={17} />}
                 text="Без оплаты в прототипе"
@@ -557,9 +566,8 @@ function HomeScreen({
             </div>
           </div>
 
-          <div className="relative mx-auto w-full max-w-[560px]">
-            <div className="absolute -inset-10 rounded-full bg-gradient-to-br from-violet-100 via-pink-100 to-sky-100 blur-3xl" />
-            <div className="relative overflow-hidden rounded-[36px] border border-white/80 bg-[#17172b] p-5 text-white shadow-[0_35px_90px_rgba(48,40,105,.25)] sm:p-7">
+          <div className="relative mx-auto hidden w-full max-w-[540px] lg:block lg:translate-x-8">
+            <div className="relative overflow-hidden rounded-[36px] border border-white/20 bg-[#17172b]/88 p-7 text-white shadow-[0_35px_100px_rgba(0,0,0,.45)] backdrop-blur-xl">
               <div className="flex items-center justify-between">
                 <span className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-white/70">
                   Живой конструктор
@@ -624,7 +632,7 @@ function HomeScreen({
                 </div>
               </div>
             </div>
-            <div className="absolute -bottom-7 -left-5 hidden rotate-[-4deg] rounded-2xl border border-white bg-white px-4 py-3 shadow-xl sm:block">
+            <div className="absolute -bottom-7 -left-5 hidden rotate-[-4deg] rounded-2xl border border-white bg-white px-4 py-3 text-[#17172b] shadow-xl sm:block">
               <span className="block text-[10px] font-bold uppercase tracking-[.12em] text-zinc-400">
                 Главное правило
               </span>
@@ -1267,12 +1275,22 @@ function ServiceCard({
   onFavorite: () => void;
 }) {
   const category = categories.find((item) => item.id === service.category);
+  const image = serviceImage(service);
   return (
-    <article className="service-card">
+    <article className="service-card group">
       <div
-        className={`relative h-48 overflow-hidden bg-gradient-to-br ${service.accent}`}
+        className={`relative h-56 overflow-hidden bg-gradient-to-br ${service.accent}`}
       >
-        <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_20%_20%,white_0,transparent_35%),radial-gradient(circle_at_80%_70%,white_0,transparent_28%)]" />
+        {image ? (
+          <img
+            src={image}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_20%_20%,white_0,transparent_35%),radial-gradient(circle_at_80%_70%,white_0,transparent_28%)]" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10" />
         <span className="absolute left-5 top-5 rounded-full border border-white/30 bg-black/15 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.12em] text-white backdrop-blur">
           Демо
         </span>
@@ -1286,9 +1304,11 @@ function ServiceCard({
         >
           <Heart size={17} className={isFavorite ? "fill-current" : ""} />
         </button>
-        <span className="absolute bottom-5 left-5 text-6xl font-black text-white/90">
-          {service.glyph}
-        </span>
+        {!image && (
+          <span className="absolute bottom-5 left-5 text-6xl font-black text-white/90">
+            {service.glyph}
+          </span>
+        )}
         <span className="absolute bottom-5 right-5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">
           {category?.title}
         </span>
