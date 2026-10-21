@@ -49,6 +49,7 @@ type Screen =
   | "home"
   | "builder"
   | "catalog"
+  | "provider"
   | "favorites"
   | "cart"
   | "success"
@@ -153,6 +154,7 @@ export function EventMarketplace() {
   const [budgetOnly, setBudgetOnly] = useState(false);
   const [partnerOnly, setPartnerOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>("recommended");
+  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [submittedId, setSubmittedId] = useState("");
   const [storageReady, setStorageReady] = useState(false);
@@ -263,7 +265,13 @@ export function EventMarketplace() {
 
   function showCatalog(category: CategoryId | "all" = "all") {
     setCategoryFilter(category);
+    setSelectedProvider(null);
     go("catalog");
+  }
+
+  function openProvider(provider: string) {
+    setSelectedProvider(provider);
+    go("provider");
   }
 
   return (
@@ -285,6 +293,7 @@ export function EventMarketplace() {
           onAdmin={() => go("admin")}
           onToggleCart={toggleCart}
           onToggleFavorite={toggleFavorite}
+          onOpenProvider={openProvider}
           cart={cart}
           favorites={favorites}
         />
@@ -323,6 +332,21 @@ export function EventMarketplace() {
           setPartnerOnly={setPartnerOnly}
           sortOrder={sortOrder}
           setSortOrder={setSortOrder}
+          onOpenProvider={openProvider}
+        />
+      )}
+      {screen === "provider" && selectedProvider && (
+        <ProviderScreen
+          provider={selectedProvider}
+          services={demoServices.filter(
+            (service) => service.provider === selectedProvider,
+          )}
+          cart={cart}
+          favorites={favorites}
+          onToggleCart={toggleCart}
+          onToggleFavorite={toggleFavorite}
+          onBack={() => go("catalog")}
+          onOpenCart={() => go("cart")}
         />
       )}
       {screen === "favorites" && (
@@ -413,7 +437,7 @@ function SiteHeader({
           aria-label="Основная навигация"
         >
           <NavButton
-            active={screen === "catalog"}
+            active={screen === "catalog" || screen === "provider"}
             onClick={() => onNavigate("catalog")}
           >
             Каталог
@@ -529,6 +553,7 @@ function HomeScreen({
   onToggleFavorite,
   cart,
   favorites,
+  onOpenProvider,
 }: {
   onStart: (eventType?: string) => void;
   onCatalog: (category?: CategoryId | "all") => void;
@@ -537,7 +562,18 @@ function HomeScreen({
   onToggleFavorite: (id: string) => void;
   cart: string[];
   favorites: string[];
+  onOpenProvider: (provider: string) => void;
 }) {
+  const partnerGroups = useMemo(() => {
+    const groups = new Map<string, Service[]>();
+    demoServices
+      .filter((service) => service.isPartner)
+      .forEach((service) => {
+        groups.set(service.provider, [...(groups.get(service.provider) ?? []), service]);
+      });
+    return Array.from(groups.entries());
+  }, []);
+
   return (
     <main>
       <section className="relative isolate overflow-hidden bg-[#f8fafc]">
@@ -750,15 +786,13 @@ function HomeScreen({
               Весь каталог <ArrowRight size={17} />
             </button>
           </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {demoServices.slice(0, 3).map((service) => (
-              <ServiceCard
-                key={service.id}
-                service={service}
-                inCart={cart.includes(service.id)}
-                onToggle={() => onToggleCart(service.id)}
-                isFavorite={favorites.includes(service.id)}
-                onFavorite={() => onToggleFavorite(service.id)}
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {partnerGroups.map(([provider, services]) => (
+              <ProviderCard
+                key={provider}
+                provider={provider}
+                services={services}
+                onOpen={() => onOpenProvider(provider)}
               />
             ))}
           </div>
@@ -1131,6 +1165,7 @@ function CatalogScreen({
   setPartnerOnly,
   sortOrder,
   setSortOrder,
+  onOpenProvider,
 }: {
   draft: EventDraft;
   services: Service[];
@@ -1150,20 +1185,32 @@ function CatalogScreen({
   setPartnerOnly: (value: boolean) => void;
   sortOrder: SortOrder;
   setSortOrder: (value: SortOrder) => void;
+  onOpenProvider: (provider: string) => void;
 }) {
+  const providerGroups = useMemo(() => {
+    const groups = new Map<string, Service[]>();
+    services.forEach((service) => {
+      groups.set(service.provider, [...(groups.get(service.provider) ?? []), service]);
+    });
+    return Array.from(groups.entries()).map(([provider, items]) => ({
+      provider,
+      services: items,
+    }));
+  }, [services]);
+
   return (
     <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] pb-28">
       <section className="border-b border-zinc-200/70 bg-white py-12">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
-          <span className="eyebrow">Демо-каталог</span>
+          <span className="eyebrow">Компании Архангельска</span>
           <div className="mt-3 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
               <h1 className="text-4xl font-black tracking-normal sm:text-6xl">
-                Выберите составляющие
+                Сначала выберите компанию
               </h1>
               <p className="mt-4 max-w-2xl text-zinc-500">
-                Все предложения демонстрационные. Цена «от» — нижняя граница
-                расчёта, доступность не подтверждена.
+                Откройте витрину исполнителя, сравните его услуги и только потом
+                добавляйте нужное в заявку. Так предложения разных компаний не смешиваются.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-bold text-zinc-600">
@@ -1195,7 +1242,7 @@ function CatalogScreen({
             <input
               id="catalog-search"
               className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-zinc-400"
-              placeholder="Название услуги или описание"
+              placeholder="Компания, услуга или идея для праздника"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -1272,16 +1319,14 @@ function CatalogScreen({
           ))}
         </div>
 
-        {services.length ? (
+        {providerGroups.length ? (
           <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {services.map((service) => (
-              <ServiceCard
-                key={service.id}
-                service={service}
-                inCart={cart.includes(service.id)}
-                onToggle={() => onToggleCart(service.id)}
-                isFavorite={favorites.includes(service.id)}
-                onFavorite={() => onToggleFavorite(service.id)}
+            {providerGroups.map((group) => (
+              <ProviderCard
+                key={group.provider}
+                provider={group.provider}
+                services={group.services}
+                onOpen={() => onOpenProvider(group.provider)}
               />
             ))}
           </div>
@@ -1311,7 +1356,9 @@ function CatalogScreen({
                   В корзине: {cart.length}
                 </span>
                 <span className="block font-black">
-                  {cartServices.some((service) => service.priceOnRequest)
+                  {demoServices.some(
+                    (service) => cart.includes(service.id) && service.priceOnRequest,
+                  )
                     ? `${money.format(total)} + по расчёту`
                     : `от ${money.format(total)}`}
                 </span>
@@ -1322,6 +1369,170 @@ function CatalogScreen({
             </span>
           </button>
         </div>
+      )}
+    </main>
+  );
+}
+
+function ProviderCard({
+  provider,
+  services,
+  onOpen,
+}: {
+  provider: string;
+  services: Service[];
+  onOpen: () => void;
+}) {
+  const lead = services[0];
+  const fixedPrices = services
+    .filter((service) => !service.priceOnRequest)
+    .map((service) => service.priceFrom);
+  const minPrice = fixedPrices.length ? Math.min(...fixedPrices) : null;
+  const categoryTitles = Array.from(
+    new Set(
+      services.map(
+        (service) =>
+          categories.find((category) => category.id === service.category)?.title,
+      ),
+    ),
+  ).filter(Boolean);
+
+  return (
+    <article className="group overflow-hidden rounded-[28px] border border-zinc-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
+      <button className="block w-full text-left" onClick={onOpen}>
+        <span className="relative block h-48 overflow-hidden bg-slate-100">
+          {serviceImage(lead) ? (
+            <img
+              src={serviceImage(lead) ?? ""}
+              alt=""
+              className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+            />
+          ) : (
+            <span className={`grid h-full place-items-center bg-gradient-to-br text-6xl ${lead.accent}`}>
+              {lead.glyph}
+            </span>
+          )}
+          <span className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-[11px] font-black ${lead.isPartner ? "bg-emerald-500 text-white" : "bg-white/90 text-zinc-700"}`}>
+            {lead.isPartner ? "Партнёр Праздникса" : "Демо-компания"}
+          </span>
+        </span>
+        <span className="block p-5">
+          <span className="flex items-start justify-between gap-4">
+            <span className="text-xl font-black tracking-normal text-zinc-950">{provider}</span>
+            <ArrowRight className="mt-1 shrink-0 text-blue-600 transition group-hover:translate-x-1" size={19} />
+          </span>
+          <span className="mt-2 block text-sm leading-6 text-zinc-500">
+            {lead.coverage} · {services.length} {services.length === 1 ? "предложение" : "предложений"}
+          </span>
+          <span className="mt-4 flex flex-wrap gap-1.5">
+            {categoryTitles.map((title) => (
+              <span key={title} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                {title}
+              </span>
+            ))}
+          </span>
+          <span className="mt-4 block text-sm font-black text-zinc-900">
+            {minPrice === null ? "Стоимость по расчёту" : `от ${money.format(minPrice)}`}
+          </span>
+          <span className="mt-4 block rounded-2xl bg-blue-50 px-4 py-3 text-center text-sm font-black text-blue-700">
+            Открыть витрину компании
+          </span>
+        </span>
+      </button>
+    </article>
+  );
+}
+
+function ProviderScreen({
+  provider,
+  services,
+  cart,
+  favorites,
+  onToggleCart,
+  onToggleFavorite,
+  onBack,
+  onOpenCart,
+}: {
+  provider: string;
+  services: Service[];
+  cart: string[];
+  favorites: string[];
+  onToggleCart: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  onBack: () => void;
+  onOpenCart: () => void;
+}) {
+  const lead = services[0];
+  if (!lead) return null;
+
+  return (
+    <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] pb-28">
+      <section className="border-b border-zinc-200/70 bg-white">
+        <div className="mx-auto max-w-[1240px] px-5 py-8 lg:px-8 lg:py-12">
+          <button className="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-blue-700" onClick={onBack}>
+            <ArrowLeft size={17} /> Вернуться к компаниям
+          </button>
+          <div className="mt-7 grid gap-7 lg:grid-cols-[1.15fr_.85fr] lg:items-center">
+            <div>
+              <div className="flex flex-wrap gap-2">
+                <span className={`rounded-full px-3 py-1.5 text-[11px] font-black ${lead.isPartner ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-600"}`}>
+                  {lead.isPartner ? "Проверенный партнёр" : "Демо-профиль"}
+                </span>
+                <span className="rounded-full bg-blue-50 px-3 py-1.5 text-[11px] font-black text-blue-700">
+                  {services.length} {services.length === 1 ? "услуга" : "предложений"}
+                </span>
+              </div>
+              <h1 className="mt-4 text-4xl font-black tracking-normal sm:text-6xl">{provider}</h1>
+              <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-500">
+                {lead.summary.replace(/[.!?]+$/, "")}. Выберите подходящее предложение этой компании — другие исполнители здесь не смешиваются.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-bold text-zinc-600">
+                <span className="summary-pill"><MapPin size={14} /> {lead.coverage}</span>
+                {lead.providerUrl && (
+                  <a className="summary-pill transition hover:text-blue-700" href={lead.providerUrl} target="_blank" rel="noreferrer">
+                    Страница компании <ArrowRight size={14} />
+                  </a>
+                )}
+              </div>
+            </div>
+            <div className="h-56 overflow-hidden rounded-[28px] bg-slate-100 sm:h-72">
+              {serviceImage(lead) ? (
+                <img src={serviceImage(lead) ?? ""} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className={`grid h-full place-items-center bg-gradient-to-br text-7xl ${lead.accent}`}>{lead.glyph}</div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-[1240px] px-5 py-10 lg:px-8">
+        <div className="mb-6">
+          <span className="eyebrow">Витрина компании</span>
+          <h2 className="mt-2 text-3xl font-black">Что можно заказать</h2>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {services.map((service) => (
+            <ServiceCard
+              key={service.id}
+              service={service}
+              inCart={cart.includes(service.id)}
+              onToggle={() => onToggleCart(service.id)}
+              isFavorite={favorites.includes(service.id)}
+              onFavorite={() => onToggleFavorite(service.id)}
+            />
+          ))}
+        </div>
+      </section>
+
+      {cart.length > 0 && (
+        <button
+          className="fixed bottom-20 left-1/2 z-30 flex w-[min(520px,calc(100%-24px))] -translate-x-1/2 items-center justify-between rounded-[20px] bg-[#17172b] px-5 py-4 text-left text-white shadow-2xl md:bottom-5"
+          onClick={onOpenCart}
+        >
+          <span><span className="block text-xs text-white/55">В общей заявке</span><span className="font-black">{cart.length} позиций</span></span>
+          <span className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-black text-zinc-900">Проверить <ArrowRight size={16} /></span>
+        </button>
       )}
     </main>
   );
