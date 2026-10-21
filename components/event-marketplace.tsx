@@ -399,7 +399,7 @@ function SiteHeader({
               Праздникс
             </span>
             <span className="mt-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-400">
-              демо-прототип
+              пилотный каталог
             </span>
           </span>
         </button>
