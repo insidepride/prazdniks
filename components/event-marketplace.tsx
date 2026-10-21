@@ -11,6 +11,7 @@ import {
   Clock3,
   Filter,
   Heart,
+  Home,
   LayoutDashboard,
   MapPin,
   Menu,
@@ -26,7 +27,7 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import {
   categories,
@@ -44,7 +45,22 @@ import type {
   VendorResponseStatus,
 } from "@/lib/marketplace-types";
 
-type Screen = "home" | "builder" | "catalog" | "cart" | "success" | "admin";
+type Screen =
+  | "home"
+  | "builder"
+  | "catalog"
+  | "favorites"
+  | "cart"
+  | "success"
+  | "admin";
+
+type SortOrder = "recommended" | "price-asc" | "price-desc";
+
+type CartCustomization = {
+  quantity: number;
+  addOnIds: string[];
+  note: string;
+};
 
 const money = new Intl.NumberFormat("ru-RU", {
   style: "currency",
@@ -61,6 +77,16 @@ function formatEventDate(value: string) {
   return Number.isNaN(date.getTime())
     ? "дата уточняется"
     : date.toLocaleDateString("ru-RU");
+}
+
+function quantityLabel(model: "hourly" | "per_guest", value: number) {
+  if (model === "hourly") return `${value} ч`;
+  const lastTwo = value % 100;
+  const last = value % 10;
+  if (lastTwo >= 11 && lastTwo <= 14) return `${value} гостей`;
+  if (last === 1) return `${value} гость`;
+  if (last >= 2 && last <= 4) return `${value} гостя`;
+  return `${value} гостей`;
 }
 
 const statusMeta: Record<RequestStatus, { label: string; tone: string }> = {
@@ -103,10 +129,44 @@ export function EventMarketplace() {
   const [builderStep, setBuilderStep] = useState(1);
   const [draft, setDraft] = useState<EventDraft>(defaultDraft);
   const [cart, setCart] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<CategoryId | "all">("all");
   const [query, setQuery] = useState("");
+  const [budgetOnly, setBudgetOnly] = useState(false);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("recommended");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [submittedId, setSubmittedId] = useState("");
+  const [storageReady, setStorageReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const validIds = new Set(demoServices.map((service) => service.id));
+      const savedCart = JSON.parse(localStorage.getItem("prazdniks-cart") ?? localStorage.getItem("soberyom-cart") ?? "[]");
+      const savedFavorites = JSON.parse(
+        localStorage.getItem("prazdniks-favorites") ?? localStorage.getItem("soberyom-favorites") ?? "[]",
+      );
+      if (Array.isArray(savedCart)) {
+        setCart(savedCart.filter((id): id is string => typeof id === "string" && validIds.has(id)));
+      }
+      if (Array.isArray(savedFavorites)) {
+        setFavorites(
+          savedFavorites.filter(
+            (id): id is string => typeof id === "string" && validIds.has(id),
+          ),
+        );
+      }
+    } catch {
+      // Повреждённое локальное состояние не должно ломать прототип.
+    } finally {
+      setStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    localStorage.setItem("prazdniks-cart", JSON.stringify(cart));
+    localStorage.setItem("prazdniks-favorites", JSON.stringify(favorites));
+  }, [cart, favorites, storageReady]);
 
   const cartServices = useMemo(
     () =>
@@ -116,21 +176,30 @@ export function EventMarketplace() {
     [cart],
   );
   const total = cartServices.reduce((sum, service) => sum + service.priceFrom, 0);
-  const remaining = draft.budget - total;
 
   const filteredServices = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("ru-RU");
-    return demoServices.filter((service) => {
+    const result = demoServices.filter((service) => {
+      const category = categories.find((item) => item.id === service.category);
       const matchesCategory =
         categoryFilter === "all" || service.category === categoryFilter;
       const matchesQuery =
         !normalized ||
-        `${service.title} ${service.summary} ${service.provider}`
+        `${service.title} ${service.summary} ${service.provider} ${service.inclusions.join(" ")} ${category?.title ?? ""}`
           .toLocaleLowerCase("ru-RU")
           .includes(normalized);
-      return matchesCategory && matchesQuery;
+      const matchesBudget = !budgetOnly || service.priceFrom <= draft.budget;
+      return matchesCategory && matchesQuery && matchesBudget;
     });
-  }, [categoryFilter, query]);
+
+    if (sortOrder === "price-asc") {
+      return [...result].sort((a, b) => a.priceFrom - b.priceFrom);
+    }
+    if (sortOrder === "price-desc") {
+      return [...result].sort((a, b) => b.priceFrom - a.priceFrom);
+    }
+    return result;
+  }, [budgetOnly, categoryFilter, draft.budget, query, sortOrder]);
 
   function go(next: Screen) {
     setScreen(next);
@@ -160,16 +229,25 @@ export function EventMarketplace() {
     );
   }
 
+  function toggleFavorite(id: string) {
+    setFavorites((current) =>
+      current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id],
+    );
+  }
+
   function showCatalog(category: CategoryId | "all" = "all") {
     setCategoryFilter(category);
     go("catalog");
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f7fb] text-[#141429]">
+    <div className={`min-h-screen bg-[#f7f7fb] text-[#141429] ${screen === "admin" ? "" : "pb-20 md:pb-0"}`}>
       <SiteHeader
         screen={screen}
         cartCount={cart.length}
+        favoriteCount={favorites.length}
         onNavigate={go}
         onStart={startBuilder}
         mobileMenu={mobileMenu}
@@ -182,7 +260,9 @@ export function EventMarketplace() {
           onCatalog={showCatalog}
           onAdmin={() => go("admin")}
           onToggleCart={toggleCart}
+          onToggleFavorite={toggleFavorite}
           cart={cart}
+          favorites={favorites}
         />
       )}
       {screen === "builder" && (
@@ -211,14 +291,28 @@ export function EventMarketplace() {
           onToggleCart={toggleCart}
           onOpenCart={() => go("cart")}
           total={total}
+          favorites={favorites}
+          onToggleFavorite={toggleFavorite}
+          budgetOnly={budgetOnly}
+          setBudgetOnly={setBudgetOnly}
+          sortOrder={sortOrder}
+          setSortOrder={setSortOrder}
+        />
+      )}
+      {screen === "favorites" && (
+        <FavoritesScreen
+          services={demoServices.filter((service) => favorites.includes(service.id))}
+          cart={cart}
+          favorites={favorites}
+          onToggleCart={toggleCart}
+          onToggleFavorite={toggleFavorite}
+          onCatalog={() => showCatalog("all")}
         />
       )}
       {screen === "cart" && (
         <CartScreen
           services={cartServices}
-          total={total}
           budget={draft.budget}
-          remaining={remaining}
           draft={draft}
           onRemove={toggleCart}
           onBack={() => go("catalog")}
@@ -238,6 +332,14 @@ export function EventMarketplace() {
       {screen === "admin" && <AdminScreen onBack={() => go("home")} />}
 
       {screen !== "admin" && <SiteFooter onAdmin={() => go("admin")} />}
+      {screen !== "admin" && (
+        <MobileDock
+          screen={screen}
+          cartCount={cart.length}
+          favoriteCount={favorites.length}
+          onNavigate={go}
+        />
+      )}
     </div>
   );
 }
@@ -245,6 +347,7 @@ export function EventMarketplace() {
 function SiteHeader({
   screen,
   cartCount,
+  favoriteCount,
   onNavigate,
   onStart,
   mobileMenu,
@@ -252,6 +355,7 @@ function SiteHeader({
 }: {
   screen: Screen;
   cartCount: number;
+  favoriteCount: number;
   onNavigate: (screen: Screen) => void;
   onStart: () => void;
   mobileMenu: boolean;
@@ -269,8 +373,8 @@ function SiteHeader({
             <Sparkles size={19} />
           </span>
           <span className="text-left leading-none">
-            <span className="block text-lg font-black tracking-[-0.035em]">
-              Соберём
+            <span className="block text-lg font-black tracking-normal">
+              Праздникс
             </span>
             <span className="mt-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-400">
               демо-прототип
@@ -300,6 +404,18 @@ function SiteHeader({
         </nav>
 
         <div className="flex items-center gap-2">
+          <button
+            className="relative hidden h-10 w-10 place-items-center rounded-xl border border-zinc-200 bg-white text-zinc-700 transition hover:border-rose-200 hover:text-rose-500 sm:grid"
+            onClick={() => onNavigate("favorites")}
+            aria-label={`Подборки, сохранено: ${favoriteCount}`}
+          >
+            <Heart size={18} className={favoriteCount ? "fill-current" : ""} />
+            {favoriteCount > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white">
+                {favoriteCount}
+              </span>
+            )}
+          </button>
           <button
             className="relative grid h-10 w-10 place-items-center rounded-xl border border-zinc-200 bg-white text-zinc-700 transition hover:border-indigo-200 hover:text-indigo-600"
             onClick={() => onNavigate("cart")}
@@ -384,13 +500,17 @@ function HomeScreen({
   onCatalog,
   onAdmin,
   onToggleCart,
+  onToggleFavorite,
   cart,
+  favorites,
 }: {
   onStart: () => void;
   onCatalog: (category?: CategoryId | "all") => void;
   onAdmin: () => void;
   onToggleCart: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
   cart: string[];
+  favorites: string[];
 }) {
   return (
     <main>
@@ -402,7 +522,7 @@ function HomeScreen({
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-100 bg-violet-50/80 px-3.5 py-2 text-xs font-bold text-violet-700">
               <MapPin size={14} /> Архангельск · первый пилотный город
             </div>
-            <h1 className="max-w-[730px] text-[clamp(3.2rem,7vw,6.7rem)] font-black leading-[.89] tracking-[-0.065em] text-[#15152b]">
+            <h1 className="max-w-[730px] text-[clamp(3.2rem,7vw,6.7rem)] font-black leading-[.94] tracking-normal text-[#15152b]">
               Праздник
               <br />
               <span className="text-gradient">складывается</span>
@@ -536,7 +656,7 @@ function HomeScreen({
                 >
                   {category.glyph}
                 </span>
-                <span className="mt-8 block text-lg font-black tracking-[-.03em]">
+                <span className="mt-8 block text-lg font-black tracking-normal">
                   {category.title}
                 </span>
                 <span className="mt-1 block text-sm leading-5 text-zinc-500">
@@ -577,6 +697,8 @@ function HomeScreen({
                 service={service}
                 inCart={cart.includes(service.id)}
                 onToggle={() => onToggleCart(service.id)}
+                isFavorite={favorites.includes(service.id)}
+                onFavorite={() => onToggleFavorite(service.id)}
               />
             ))}
           </div>
@@ -588,7 +710,7 @@ function HomeScreen({
           <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr]">
             <div>
               <span className="eyebrow text-violet-300">Как это работает</span>
-              <h2 className="mt-4 text-4xl font-black tracking-[-.045em] sm:text-5xl">
+              <h2 className="mt-4 text-4xl font-black tracking-normal sm:text-5xl">
                 Понятный путь до подтверждения
               </h2>
               <p className="mt-5 max-w-lg text-base leading-7 text-white/60">
@@ -628,13 +750,46 @@ function HomeScreen({
         </div>
       </section>
 
+      <section className="overflow-hidden bg-[#f7f7fb] py-20">
+        <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
+          <SectionHeading
+            eyebrow="Расчёты и доверие"
+            title="Сначала понятная смета — потом деньги"
+            text="Для прототипа выбран безопасный старт без встроенной оплаты. Так можно проверить спрос и работу подрядчиков, не маскируя заявку под готовую бронь."
+          />
+          <div className="mt-10 grid gap-5 lg:grid-cols-3">
+            <PaymentStep
+              number="01"
+              title="Заявка и расчёт"
+              text="Клиент задаёт часы, количество гостей и дополнения. Праздникс показывает предварительную смету."
+              tone="from-violet-100 to-fuchsia-50"
+            />
+            <PaymentStep
+              number="02"
+              title="Подтверждение подрядчиков"
+              text="Каждый исполнитель подтверждает свою часть. На пилоте клиент оплачивает услугу напрямую подрядчику."
+              tone="from-sky-100 to-cyan-50"
+            />
+            <PaymentStep
+              number="03"
+              title="Комиссия за результат"
+              text="Праздникс получает вознаграждение только по выполненным заказам. Позже можно подключить безопасную сделку и единый платёж."
+              tone="from-amber-100 to-orange-50"
+            />
+          </div>
+          <p className="mt-6 max-w-3xl text-sm leading-6 text-zinc-500">
+            Размер комиссии, договорная схема, чеки и возвраты пока не утверждены — их нужно согласовать с платёжным провайдером, бухгалтером и юристом до запуска реальных оплат.
+          </p>
+        </div>
+      </section>
+
       <section className="bg-[#f7f7fb] py-20">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <div className="overflow-hidden rounded-[36px] bg-gradient-to-br from-violet-600 via-indigo-600 to-sky-500 p-7 text-white shadow-[0_30px_80px_rgba(85,64,210,.2)] sm:p-12">
             <div className="grid items-end gap-10 lg:grid-cols-[1fr_auto]">
               <div>
                 <span className="eyebrow text-white/65">Режим помощи</span>
-                <h2 className="mt-4 max-w-3xl text-4xl font-black tracking-[-.045em] sm:text-5xl">
+                <h2 className="mt-4 max-w-3xl text-4xl font-black tracking-normal sm:text-5xl">
                   Не знаете, с чего начать? Составим черновик вместе.
                 </h2>
                 <p className="mt-5 max-w-2xl text-base leading-7 text-white/75">
@@ -713,7 +868,7 @@ function BuilderScreen({
           {step === 1 ? (
             <div>
               <span className="eyebrow">Шаг 1 из 2</span>
-              <h1 className="mt-3 text-3xl font-black tracking-[-.04em] sm:text-5xl">
+              <h1 className="mt-3 text-3xl font-black tracking-normal sm:text-5xl">
                 Расскажите о событии
               </h1>
               <p className="mt-4 max-w-2xl text-zinc-500">
@@ -828,7 +983,7 @@ function BuilderScreen({
           ) : (
             <div>
               <span className="eyebrow">Шаг 2 из 2</span>
-              <h1 className="mt-3 text-3xl font-black tracking-[-.04em] sm:text-5xl">
+              <h1 className="mt-3 text-3xl font-black tracking-normal sm:text-5xl">
                 Выберите категории
               </h1>
               <p className="mt-4 max-w-2xl text-zinc-500">
@@ -906,6 +1061,12 @@ function CatalogScreen({
   onToggleCart,
   onOpenCart,
   total,
+  favorites,
+  onToggleFavorite,
+  budgetOnly,
+  setBudgetOnly,
+  sortOrder,
+  setSortOrder,
 }: {
   draft: EventDraft;
   services: Service[];
@@ -917,6 +1078,12 @@ function CatalogScreen({
   onToggleCart: (id: string) => void;
   onOpenCart: () => void;
   total: number;
+  favorites: string[];
+  onToggleFavorite: (id: string) => void;
+  budgetOnly: boolean;
+  setBudgetOnly: (value: boolean) => void;
+  sortOrder: SortOrder;
+  setSortOrder: (value: SortOrder) => void;
 }) {
   return (
     <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] pb-28">
@@ -925,7 +1092,7 @@ function CatalogScreen({
           <span className="eyebrow">Демо-каталог</span>
           <div className="mt-3 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
-              <h1 className="text-4xl font-black tracking-[-.045em] sm:text-6xl">
+              <h1 className="text-4xl font-black tracking-normal sm:text-6xl">
                 Выберите составляющие
               </h1>
               <p className="mt-4 max-w-2xl text-zinc-500">
@@ -967,31 +1134,55 @@ function CatalogScreen({
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
-          <label
-            className="flex items-center gap-3 rounded-2xl border border-zinc-200 px-4 py-3"
-            htmlFor="category-filter"
-          >
-            <Filter size={17} className="text-zinc-400" />
-            <span className="sr-only">Категория</span>
-            <select
-              id="category-filter"
-              className="min-w-0 bg-transparent text-sm font-bold outline-none"
-              value={categoryFilter}
-              onChange={(event) =>
-                setCategoryFilter(event.target.value as CategoryId | "all")
-              }
+          <div className="grid gap-2 sm:grid-cols-2 md:flex">
+            <label
+              className="flex items-center gap-3 rounded-2xl border border-zinc-200 px-4 py-3"
+              htmlFor="category-filter"
             >
-              <option value="all">Все категории</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.title}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Filter size={17} className="text-zinc-400" />
+              <span className="sr-only">Категория</span>
+              <select
+                id="category-filter"
+                className="min-w-0 bg-transparent text-sm font-bold outline-none"
+                value={categoryFilter}
+                onChange={(event) =>
+                  setCategoryFilter(event.target.value as CategoryId | "all")
+                }
+              >
+                <option value="all">Все категории</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label
+              className="flex items-center gap-3 rounded-2xl border border-zinc-200 px-4 py-3"
+              htmlFor="catalog-sort"
+            >
+              <span className="text-xs font-bold text-zinc-400">Сначала</span>
+              <select
+                id="catalog-sort"
+                className="min-w-0 bg-transparent text-sm font-bold outline-none"
+                value={sortOrder}
+                onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+              >
+                <option value="recommended">Рекомендуемые</option>
+                <option value="price-asc">С меньшей цены</option>
+                <option value="price-desc">С большей цены</option>
+              </select>
+            </label>
+          </div>
         </div>
 
-        <div className="mt-5 flex gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <div className="mt-5 flex gap-2 overflow-x-auto pb-2 scrollbar-none" aria-label="Быстрые фильтры">
+          <FilterChip
+            active={budgetOnly}
+            onClick={() => setBudgetOnly(!budgetOnly)}
+          >
+            До бюджета · {money.format(draft.budget)}
+          </FilterChip>
           <FilterChip
             active={categoryFilter === "all"}
             onClick={() => setCategoryFilter("all")}
@@ -1017,6 +1208,8 @@ function CatalogScreen({
                 service={service}
                 inCart={cart.includes(service.id)}
                 onToggle={() => onToggleCart(service.id)}
+                isFavorite={favorites.includes(service.id)}
+                onFavorite={() => onToggleFavorite(service.id)}
               />
             ))}
           </div>
@@ -1032,7 +1225,7 @@ function CatalogScreen({
       </section>
 
       {cart.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 z-30 w-[min(680px,calc(100%-24px))] -translate-x-1/2 rounded-[22px] border border-white/60 bg-[#17172b]/95 p-3 text-white shadow-[0_18px_60px_rgba(20,20,45,.35)] backdrop-blur-xl">
+        <div className="fixed bottom-20 left-1/2 z-30 w-[min(680px,calc(100%-24px))] -translate-x-1/2 rounded-[22px] border border-white/60 bg-[#17172b]/95 p-3 text-white shadow-[0_18px_60px_rgba(20,20,45,.35)] backdrop-blur-xl md:bottom-4">
           <button
             className="flex w-full items-center justify-between gap-4 rounded-2xl px-2 py-1 text-left"
             onClick={onOpenCart}
@@ -1064,10 +1257,14 @@ function ServiceCard({
   service,
   inCart,
   onToggle,
+  isFavorite,
+  onFavorite,
 }: {
   service: Service;
   inCart: boolean;
   onToggle: () => void;
+  isFavorite: boolean;
+  onFavorite: () => void;
 }) {
   const category = categories.find((item) => item.id === service.category);
   return (
@@ -1080,10 +1277,14 @@ function ServiceCard({
           Демо
         </span>
         <button
-          className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-zinc-700 transition hover:scale-105 hover:text-rose-500"
-          aria-label="Добавить в избранное — функция в разработке"
+          className={`absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-white/90 transition hover:scale-105 ${
+            isFavorite ? "text-rose-500" : "text-zinc-700 hover:text-rose-500"
+          }`}
+          onClick={onFavorite}
+          aria-pressed={isFavorite}
+          aria-label={isFavorite ? "Убрать из подборки" : "Сохранить в подборку"}
         >
-          <Heart size={17} />
+          <Heart size={17} className={isFavorite ? "fill-current" : ""} />
         </button>
         <span className="absolute bottom-5 left-5 text-6xl font-black text-white/90">
           {service.glyph}
@@ -1096,7 +1297,7 @@ function ServiceCard({
         <p className="text-[11px] font-bold uppercase tracking-[.12em] text-zinc-400">
           {service.provider}
         </p>
-        <h2 className="mt-2 text-xl font-black tracking-[-.025em]">
+        <h2 className="mt-2 text-xl font-black tracking-normal">
           {service.title}
         </h2>
         <p className="mt-3 min-h-[60px] text-sm leading-5 text-zinc-500">
@@ -1109,6 +1310,11 @@ function ServiceCard({
           <span className="detail-chip">
             <MapPin size={13} /> {service.coverage}
           </span>
+          {service.pricing && (
+            <span className="detail-chip text-violet-700">
+              {money.format(service.pricing.unitPrice)} / {service.pricing.unitLabel}
+            </span>
+          )}
         </div>
         <div className="mt-5 flex items-end justify-between gap-3 border-t border-zinc-100 pt-5">
           <div>
@@ -1143,20 +1349,130 @@ function ServiceCard({
   );
 }
 
+function FavoritesScreen({
+  services,
+  cart,
+  favorites,
+  onToggleCart,
+  onToggleFavorite,
+  onCatalog,
+}: {
+  services: Service[];
+  cart: string[];
+  favorites: string[];
+  onToggleCart: (id: string) => void;
+  onToggleFavorite: (id: string) => void;
+  onCatalog: () => void;
+}) {
+  return (
+    <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] py-10 sm:py-14">
+      <section className="mx-auto max-w-[1240px] px-5 lg:px-8">
+        <span className="eyebrow">Личная подборка</span>
+        <h1 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">
+          Сохранённые варианты
+        </h1>
+        <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-500">
+          Отмечайте сердцем подходящие услуги и возвращайтесь к сравнению перед отправкой заявки.
+        </p>
+        {services.length ? (
+          <div className="mt-9 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {services.map((service) => (
+              <ServiceCard
+                key={service.id}
+                service={service}
+                inCart={cart.includes(service.id)}
+                onToggle={() => onToggleCart(service.id)}
+                isFavorite={favorites.includes(service.id)}
+                onFavorite={() => onToggleFavorite(service.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-9 rounded-[32px] border border-violet-100 bg-gradient-to-br from-white to-violet-50 px-6 py-16 text-center shadow-sm">
+            <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-white text-rose-400 shadow-lg shadow-violet-100">
+              <Heart size={34} />
+            </span>
+            <h2 className="mt-6 text-2xl font-black">Подборка пока пустая</h2>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-zinc-500">
+              В каталоге нажмите на сердечко у понравившейся услуги — она сохранится на этом устройстве.
+            </p>
+            <button className="primary-button mt-7" onClick={onCatalog}>
+              Перейти в каталог <ArrowRight size={17} />
+            </button>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function MobileDock({
+  screen,
+  cartCount,
+  favoriteCount,
+  onNavigate,
+}: {
+  screen: Screen;
+  cartCount: number;
+  favoriteCount: number;
+  onNavigate: (screen: Screen) => void;
+}) {
+  const items: Array<{
+    id: Screen;
+    label: string;
+    icon: React.ReactNode;
+    count?: number;
+  }> = [
+    { id: "home", label: "Главная", icon: <Home size={19} /> },
+    { id: "catalog", label: "Каталог", icon: <Search size={19} /> },
+    { id: "favorites", label: "Подборки", icon: <Heart size={19} />, count: favoriteCount },
+    { id: "cart", label: "Корзина", icon: <ShoppingBag size={19} />, count: cartCount },
+  ];
+  return (
+    <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 rounded-[24px] border border-white/80 bg-white/95 p-1.5 shadow-[0_18px_55px_rgba(31,25,74,.2)] backdrop-blur-xl md:hidden" aria-label="Мобильная навигация">
+      {items.map((item) => {
+        const active = screen === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-[18px] text-[10px] font-bold transition ${active ? "bg-violet-50 text-violet-700" : "text-zinc-500"}`}
+            onClick={() => onNavigate(item.id)}
+          >
+            {item.icon}
+            <span>{item.label}</span>
+            {!!item.count && (
+              <span className="absolute right-[22%] top-1 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] text-white">
+                {item.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+function PaymentStep({ number, title, text, tone }: { number: string; title: string; text: string; tone: string }) {
+  return (
+    <article className={`rounded-[30px] border border-white bg-gradient-to-br ${tone} p-6 shadow-sm`}>
+      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-white text-xs font-black text-violet-700 shadow-sm">{number}</span>
+      <h3 className="mt-8 text-xl font-black">{title}</h3>
+      <p className="mt-3 text-sm leading-6 text-zinc-600">{text}</p>
+    </article>
+  );
+}
+
 function CartScreen({
   services,
-  total,
   budget,
-  remaining,
   draft,
   onRemove,
   onBack,
   onSubmitted,
 }: {
   services: Service[];
-  total: number;
   budget: number;
-  remaining: number;
   draft: EventDraft;
   onRemove: (id: string) => void;
   onBack: () => void;
@@ -1166,6 +1482,67 @@ function CartScreen({
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
   const [contactMode, setContactMode] = useState<"phone" | "vk">("phone");
+  const [customizations, setCustomizations] = useState<
+    Record<string, CartCustomization>
+  >(() =>
+    Object.fromEntries(
+      services.map((service) => [
+        service.id,
+        {
+          quantity: service.pricing?.defaultQuantity ?? 1,
+          addOnIds: [],
+          note: "",
+        },
+      ]),
+    ),
+  );
+
+  function customizationFor(service: Service) {
+    return (
+      customizations[service.id] ?? {
+        quantity: service.pricing?.defaultQuantity ?? 1,
+        addOnIds: [],
+        note: "",
+      }
+    );
+  }
+
+  function serviceTotal(service: Service) {
+    const customization = customizationFor(service);
+    const base = service.pricing
+      ? service.pricing.unitPrice * customization.quantity
+      : service.priceFrom;
+    const addOns = (service.addOns ?? []).reduce(
+      (sum, addOn) =>
+        customization.addOnIds.includes(addOn.id)
+          ? sum +
+            addOn.price *
+              (addOn.priceMode === "per_unit" ? customization.quantity : 1)
+          : sum,
+      0,
+    );
+    return base + addOns;
+  }
+
+  const configuredTotal = services.reduce(
+    (sum, service) => sum + serviceTotal(service),
+    0,
+  );
+  const configuredRemaining = budget - configuredTotal;
+
+  function updateCustomization(
+    service: Service,
+    update: (current: CartCustomization) => CartCustomization,
+  ) {
+    setCustomizations((current) => {
+      const existing = current[service.id] ?? {
+        quantity: service.pricing?.defaultQuantity ?? 1,
+        addOnIds: [],
+        note: "",
+      };
+      return { ...current, [service.id]: update(existing) };
+    });
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -1185,7 +1562,7 @@ function CartScreen({
         <div className="grid gap-6 lg:grid-cols-[1fr_390px] lg:items-start">
           <section>
             <span className="eyebrow">Корзина события</span>
-            <h1 className="mt-3 text-4xl font-black tracking-[-.045em] sm:text-5xl">
+            <h1 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">
               Проверьте состав
             </h1>
             <p className="mt-4 max-w-2xl text-zinc-500">
@@ -1208,62 +1585,205 @@ function CartScreen({
               </div>
             ) : (
               <div className="mt-8 space-y-3">
-                {services.map((service) => (
-                  <article
-                    key={service.id}
-                    className="flex gap-4 rounded-[24px] border border-zinc-200 bg-white p-4 sm:items-center"
-                  >
-                    <span
-                      className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-2xl font-black text-white ${service.accent}`}
+                {services.map((service) => {
+                  const customization = customizationFor(service);
+                  return (
+                    <article
+                      key={service.id}
+                      className="rounded-[26px] border border-zinc-200 bg-white p-4 shadow-sm"
                     >
-                      {service.glyph}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <span className="text-[10px] font-black uppercase tracking-[.12em] text-violet-600">
-                        Демо · требует подтверждения
-                      </span>
-                      <h2 className="mt-1 font-black leading-tight">
-                        {service.title}
-                      </h2>
-                      <p className="mt-1 text-xs text-zinc-500">
-                        {service.duration} · {service.coverage}
-                      </p>
-                    </div>
-                    <div className="ml-auto flex flex-col items-end gap-2">
-                      <span className="font-black">
-                        от {money.format(service.priceFrom)}
-                      </span>
-                      <button
-                        className="inline-flex items-center gap-1 text-xs font-bold text-zinc-400 hover:text-rose-600"
-                        onClick={() => onRemove(service.id)}
-                      >
-                        <Trash2 size={14} /> Удалить
-                      </button>
-                    </div>
-                  </article>
-                ))}
+                      <div className="flex gap-4 sm:items-center">
+                        <span
+                          className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br text-2xl font-black text-white ${service.accent}`}
+                        >
+                          {service.glyph}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-black uppercase tracking-[.12em] text-violet-600">
+                            Демо · настраиваемая услуга
+                          </span>
+                          <h2 className="mt-1 font-black leading-snug">
+                            {service.title}
+                          </h2>
+                          <p className="mt-1 text-xs text-zinc-500">
+                            {service.coverage}
+                          </p>
+                        </div>
+                        <div className="ml-auto flex flex-col items-end gap-2">
+                          <span className="text-lg font-black">
+                            {money.format(serviceTotal(service))}
+                          </span>
+                          <button
+                            className="inline-flex items-center gap-1 text-xs font-bold text-zinc-400 hover:text-rose-600"
+                            onClick={() => onRemove(service.id)}
+                          >
+                            <Trash2 size={14} /> Удалить
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 grid gap-4 rounded-2xl bg-[#f7f5ff] p-4">
+                        {service.pricing && (
+                          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                            <div>
+                              <p className="text-sm font-extrabold">
+                                {service.pricing.model === "hourly"
+                                  ? "Сколько часов нужно"
+                                  : "Количество гостей"}
+                              </p>
+                              <p className="mt-1 text-xs text-zinc-500">
+                                {money.format(service.pricing.unitPrice)} за {service.pricing.unitLabel}
+                                {service.pricing.model === "hourly"
+                                  ? ` · минимум ${service.pricing.minQuantity} часа`
+                                  : ` · минимум ${service.pricing.minQuantity} гостей`}
+                              </p>
+                            </div>
+                            <div className="inline-flex w-fit items-center gap-1 rounded-2xl border border-violet-100 bg-white p-1">
+                              <button
+                                type="button"
+                                className="grid h-9 w-9 place-items-center rounded-xl text-violet-700 hover:bg-violet-50 disabled:opacity-30"
+                                aria-label={`Уменьшить: ${service.title}`}
+                                disabled={
+                                  customization.quantity <=
+                                  service.pricing.minQuantity
+                                }
+                                onClick={() =>
+                                  updateCustomization(service, (current) => ({
+                                    ...current,
+                                    quantity: Math.max(
+                                      service.pricing!.minQuantity,
+                                      current.quantity - 1,
+                                    ),
+                                  }))
+                                }
+                              >
+                                <Minus size={15} />
+                              </button>
+                              <span className="min-w-20 text-center text-sm font-black">
+                                {quantityLabel(
+                                  service.pricing.model,
+                                  customization.quantity,
+                                )}
+                              </span>
+                              <button
+                                type="button"
+                                className="grid h-9 w-9 place-items-center rounded-xl text-violet-700 hover:bg-violet-50 disabled:opacity-30"
+                                aria-label={`Увеличить: ${service.title}`}
+                                disabled={
+                                  customization.quantity >=
+                                  service.pricing.maxQuantity
+                                }
+                                onClick={() =>
+                                  updateCustomization(service, (current) => ({
+                                    ...current,
+                                    quantity: Math.min(
+                                      service.pricing!.maxQuantity,
+                                      current.quantity + 1,
+                                    ),
+                                  }))
+                                }
+                              >
+                                <Plus size={15} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {!!service.addOns?.length && (
+                          <fieldset>
+                            <legend className="text-sm font-extrabold">
+                              Дополнить заказ
+                            </legend>
+                            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                              {service.addOns.map((addOn) => {
+                                const checked = customization.addOnIds.includes(
+                                  addOn.id,
+                                );
+                                return (
+                                  <label
+                                    key={addOn.id}
+                                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-xs transition ${
+                                      checked
+                                        ? "border-violet-300 bg-white text-violet-950"
+                                        : "border-transparent bg-white/65 text-zinc-600 hover:border-violet-200"
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      className="mt-0.5 accent-violet-600"
+                                      checked={checked}
+                                      onChange={() =>
+                                        updateCustomization(
+                                          service,
+                                          (current) => ({
+                                            ...current,
+                                            addOnIds: checked
+                                              ? current.addOnIds.filter(
+                                                  (id) => id !== addOn.id,
+                                                )
+                                              : [...current.addOnIds, addOn.id],
+                                          }),
+                                        )
+                                      }
+                                    />
+                                    <span>
+                                      <strong className="block">
+                                        {addOn.title}
+                                      </strong>
+                                      <span className="mt-1 block text-zinc-400">
+                                        +{money.format(addOn.price)}
+                                        {addOn.priceMode === "per_unit"
+                                          ? ` за ${service.pricing?.unitLabel ?? "единицу"}`
+                                          : ""}
+                                      </span>
+                                    </span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </fieldset>
+                        )}
+
+                        <label className="text-xs font-bold text-zinc-600">
+                          Пожелания подрядчику
+                          <textarea
+                            className="mt-2 min-h-20 w-full resize-y rounded-xl border border-violet-100 bg-white px-3 py-2.5 text-sm font-normal text-zinc-900 outline-none focus:border-violet-400"
+                            placeholder="Например: нужна детская мебель или меню без орехов"
+                            value={customization.note}
+                            onChange={(event) =>
+                              updateCustomization(service, (current) => ({
+                                ...current,
+                                note: event.target.value,
+                              }))
+                            }
+                          />
+                        </label>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             )}
 
             {services.length > 0 && (
               <div
                 className={`mt-5 rounded-[22px] border p-4 ${
-                  remaining >= 0
+                  configuredRemaining >= 0
                     ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                     : "border-rose-200 bg-rose-50 text-rose-900"
                 }`}
               >
                 <div className="flex gap-3">
-                  {remaining >= 0 ? (
+                  {configuredRemaining >= 0 ? (
                     <CheckCircle2 size={20} className="mt-0.5 shrink-0" />
                   ) : (
                     <CircleAlert size={20} className="mt-0.5 shrink-0" />
                   )}
                   <div>
                     <p className="font-black">
-                      {remaining >= 0
-                        ? `В пределах ориентира остаётся ${money.format(remaining)}`
-                        : `Минимальный расчёт выше бюджета на ${money.format(Math.abs(remaining))}`}
+                      {configuredRemaining >= 0
+                        ? `В пределах ориентира остаётся ${money.format(configuredRemaining)}`
+                        : `Расчёт выше бюджета на ${money.format(Math.abs(configuredRemaining))}`}
                     </p>
                     <p className="mt-1 text-sm opacity-75">
                       Бюджет: {money.format(budget)}. Итог изменится после
@@ -1291,8 +1811,8 @@ function CartScreen({
                 }
               />
               <SummaryLine
-                label="Расчёт от"
-                value={money.format(total)}
+                label="Предварительный расчёт"
+                value={money.format(configuredTotal)}
                 strong
               />
             </div>
@@ -1397,7 +1917,7 @@ function SuccessScreen({
           <PackageCheck size={38} />
         </span>
         <span className="eyebrow mt-7">Запрос принят локально</span>
-        <h1 className="mt-3 text-4xl font-black tracking-[-.045em] sm:text-5xl">
+        <h1 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">
           Демо-заявка создана
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-500">
@@ -1540,7 +2060,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <span className="eyebrow">Операции</span>
-                <h2 className="mt-2 text-3xl font-black tracking-[-.035em]">
+                <h2 className="mt-2 text-3xl font-black tracking-normal">
                   Входящие заявки
                 </h2>
               </div>
@@ -1730,7 +2250,7 @@ function SiteFooter({ onAdmin }: { onAdmin: () => void }) {
       <div className="mx-auto grid max-w-[1240px] gap-8 px-5 py-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
         <div>
           <div className="flex items-center gap-2 font-black">
-            <Sparkles size={18} className="text-indigo-600" /> Соберём
+            <Sparkles size={18} className="text-indigo-600" /> Праздникс
             <span className="text-xs font-semibold text-zinc-400">
               рабочее название
             </span>
@@ -1896,7 +2416,7 @@ function SectionHeading({
   return (
     <div className="max-w-3xl">
       <span className="eyebrow">{eyebrow}</span>
-      <h2 className="mt-3 text-4xl font-black tracking-[-.045em] sm:text-5xl">
+      <h2 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">
         {title}
       </h2>
       <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-500">{text}</p>

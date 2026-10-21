@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Соберём — конструктор событий",
+  title: "Праздникс — конструктор событий",
   description:
     "Демонстрационный прототип агрегатора услуг для мероприятий в Архангельске.",
-  applicationName: "Соберём",
+  applicationName: "Праздникс",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/favicon.svg",

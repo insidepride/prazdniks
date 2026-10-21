@@ -26,6 +26,20 @@ export type Service = {
   inclusions: string[];
   accent: string;
   glyph: string;
+  pricing?: {
+    model: "hourly" | "per_guest";
+    unitPrice: number;
+    unitLabel: string;
+    minQuantity: number;
+    maxQuantity: number;
+    defaultQuantity: number;
+  };
+  addOns?: Array<{
+    id: string;
+    title: string;
+    price: number;
+    priceMode: "flat" | "per_unit";
+  }>;
 };
 
 export type EventDraft = {
