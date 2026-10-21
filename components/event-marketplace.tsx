@@ -151,6 +151,7 @@ export function EventMarketplace() {
   const [categoryFilter, setCategoryFilter] = useState<CategoryId | "all">("all");
   const [query, setQuery] = useState("");
   const [budgetOnly, setBudgetOnly] = useState(false);
+  const [partnerOnly, setPartnerOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>("recommended");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [submittedId, setSubmittedId] = useState("");
@@ -208,7 +209,8 @@ export function EventMarketplace() {
           .includes(normalized);
       const matchesBudget =
         !budgetOnly || service.priceOnRequest || service.priceFrom <= draft.budget;
-      return matchesCategory && matchesQuery && matchesBudget;
+      const matchesPartner = !partnerOnly || service.isPartner;
+      return matchesCategory && matchesQuery && matchesBudget && matchesPartner;
     });
 
     if (sortOrder === "price-asc") {
@@ -218,7 +220,7 @@ export function EventMarketplace() {
       return [...result].sort((a, b) => b.priceFrom - a.priceFrom);
     }
     return result;
-  }, [budgetOnly, categoryFilter, draft.budget, query, sortOrder]);
+  }, [budgetOnly, categoryFilter, draft.budget, partnerOnly, query, sortOrder]);
 
   function go(next: Screen) {
     setScreen(next);
@@ -317,6 +319,8 @@ export function EventMarketplace() {
           onToggleFavorite={toggleFavorite}
           budgetOnly={budgetOnly}
           setBudgetOnly={setBudgetOnly}
+          partnerOnly={partnerOnly}
+          setPartnerOnly={setPartnerOnly}
           sortOrder={sortOrder}
           setSortOrder={setSortOrder}
         />
@@ -1123,6 +1127,8 @@ function CatalogScreen({
   onToggleFavorite,
   budgetOnly,
   setBudgetOnly,
+  partnerOnly,
+  setPartnerOnly,
   sortOrder,
   setSortOrder,
 }: {
@@ -1140,6 +1146,8 @@ function CatalogScreen({
   onToggleFavorite: (id: string) => void;
   budgetOnly: boolean;
   setBudgetOnly: (value: boolean) => void;
+  partnerOnly: boolean;
+  setPartnerOnly: (value: boolean) => void;
   sortOrder: SortOrder;
   setSortOrder: (value: SortOrder) => void;
 }) {
@@ -1235,6 +1243,12 @@ function CatalogScreen({
         </div>
 
         <div className="mt-5 flex gap-2 overflow-x-auto pb-2 scrollbar-none" aria-label="Быстрые фильтры">
+          <FilterChip
+            active={partnerOnly}
+            onClick={() => setPartnerOnly(!partnerOnly)}
+          >
+            Только партнёры
+          </FilterChip>
           <FilterChip
             active={budgetOnly}
             onClick={() => setBudgetOnly(!budgetOnly)}

@@ -68,6 +68,30 @@ export const categories: Array<{
   },
 ];
 
+function berryService(
+  id: string,
+  title: string,
+  summary: string,
+  priceFrom: number,
+): Service {
+  return {
+    id: `partner-berry-${id}`,
+    title,
+    provider: "ЕЖЕВИКА ШАР · BERRY BALLS",
+    providerUrl: "https://vk.ru/berry_balls",
+    isPartner: true,
+    category: "decor",
+    summary,
+    priceFrom,
+    duration: "композиция на заказ",
+    coverage: "Архангельск · ТЦ «Гермес»",
+    inclusions: ["готовая композиция", "согласование деталей", "уточнение наличия"],
+    accent: "from-rose-200 via-pink-400 to-violet-500",
+    glyph: "◇",
+    image: "/images/prazdniks-hero-minimal.png",
+  };
+}
+
 export const demoServices: Service[] = [
   {
     id: "partner-ezhevika-mascots",
@@ -104,22 +128,29 @@ export const demoServices: Service[] = [
     image: "/images/prazdniks-hero-minimal.png",
   },
   {
-    id: "partner-berry-balls",
-    title: "Воздушные шары и оформление",
-    provider: "BERRY BALLS",
-    providerUrl: "https://vk.ru/berry_balls",
-    isPartner: true,
+    ...berryService(
+      "custom",
+      "Индивидуальная композиция из шаров",
+      "Расскажите о поводе, желаемых цветах и бюджете — мастер предложит состав и масштаб композиции.",
+      0,
+    ),
     priceOnRequest: true,
-    category: "decor",
-    summary: "Оформление под ваш повод и выбранную палитру. Состав заказа и итоговая стоимость уточняются после обсуждения идеи.",
-    priceFrom: 0,
     duration: "индивидуальный заказ",
-    coverage: "условия выезда уточняются",
-    inclusions: ["подбор оформления", "согласование палитры", "индивидуальный расчёт"],
-    accent: "from-rose-300 via-pink-500 to-violet-600",
-    glyph: "◇",
-    image: "/images/prazdniks-hero-minimal.png",
+    inclusions: ["подбор идеи", "согласование палитры", "индивидуальный расчёт"],
   },
+  berryService("cars", "Сет «Машинки»", "Бело-голубая композиция с большим шаром и праздничной цифрой.", 7200),
+  berryService("space", "Сет «Космос в чёрном»", "Контрастный набор с чёрной фольгированной звездой и серебристыми шарами.", 1820),
+  berryService("ballerina", "Шар Баблс «Балерина»", "Большой чёрный шар с изображением балерины и декоративными лентами.", 3000),
+  berryService("photo", "Баблс «А ты вырос»", "Зелёный шар с персональным фотопринтом — подарок с характером.", 3000),
+  berryService("family", "Сет «Семья»", "Большой светлый шар с семейным рисунком и красными фольгированными сердцами.", 5550),
+  berryService("box", "Коробка с шаром", "Нежный розовый шар на подарочной коробке с индивидуальными деталями.", 2500),
+  berryService("set-6-pink", "Набор №6 · Розовый", "Розовое сердце, белые шары и шар с конфетти.", 1710),
+  berryService("set-6-graphite", "Набор №6 · Графит", "Фольгированная звезда с надписью, чёрные и серебристые шары.", 2150),
+  berryService("set-5", "Набор №5", "Розовый воздушный букет с серебристым сердцем.", 1500),
+  berryService("set-4", "Набор №4", "Розово-молочный набор с большим прозрачным шаром и персональной надписью.", 6100),
+  berryService("set-3", "Набор №3", "Бело-голубая композиция с прозрачным шаром и фольгированной фигурой кита.", 7020),
+  berryService("set-2", "Набор №2", "Прозрачный шар с надписью, красные сердца и золотистые акценты.", 4290),
+  berryService("set-1", "Набор №1", "Белый праздничный набор с большим шаром и чёрными лентами.", 5350),
   {
     id: "demo-venue-1",
     title: "Светлая студия для праздника",
