@@ -26,6 +26,10 @@ export type Service = {
   inclusions: string[];
   accent: string;
   glyph: string;
+  image?: string;
+  isPartner?: boolean;
+  providerUrl?: string;
+  priceOnRequest?: boolean;
   pricing?: {
     model: "hourly" | "per_guest";
     unitPrice: number;

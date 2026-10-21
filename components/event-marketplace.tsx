@@ -68,6 +68,15 @@ const money = new Intl.NumberFormat("ru-RU", {
   maximumFractionDigits: 0,
 });
 
+const searchVocabulary: Record<CategoryId, string> = {
+  venues: "зал помещение аренда лофт студия кафе ресторан",
+  entertainment:
+    "ведущий аниматор персонаж ростовая кукла дед мороз снегурочка программа шоу",
+  food: "еда меню банкет фуршет доставка кейтеринг торт напитки на гостей",
+  decor: "украшение шары фотозона оформление сервировка декор",
+  media: "фотограф видео оператор музыка звук свет аппаратура диджей",
+};
+
 function formatEventDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return "дата уточняется";
@@ -90,6 +99,7 @@ function quantityLabel(model: "hourly" | "per_guest", value: number) {
 }
 
 function serviceImage(service: Service) {
+  if (service.image) return service.image;
   if (service.category === "venues") return "/images/venue-minimal.png";
   if (service.category === "entertainment" || service.category === "food") {
     return "/images/services-minimal.png";
@@ -193,10 +203,11 @@ export function EventMarketplace() {
         categoryFilter === "all" || service.category === categoryFilter;
       const matchesQuery =
         !normalized ||
-        `${service.title} ${service.summary} ${service.provider} ${service.inclusions.join(" ")} ${category?.title ?? ""}`
+        `${service.title} ${service.summary} ${service.provider} ${service.inclusions.join(" ")} ${category?.title ?? ""} ${searchVocabulary[service.category]}`
           .toLocaleLowerCase("ru-RU")
           .includes(normalized);
-      const matchesBudget = !budgetOnly || service.priceFrom <= draft.budget;
+      const matchesBudget =
+        !budgetOnly || service.priceOnRequest || service.priceFrom <= draft.budget;
       return matchesCategory && matchesQuery && matchesBudget;
     });
 
@@ -215,7 +226,10 @@ export function EventMarketplace() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function startBuilder() {
+  function startBuilder(eventType?: string) {
+    if (eventType) {
+      setDraft((current) => ({ ...current, eventType }));
+    }
     setBuilderStep(1);
     go("builder");
   }
@@ -365,7 +379,7 @@ function SiteHeader({
   cartCount: number;
   favoriteCount: number;
   onNavigate: (screen: Screen) => void;
-  onStart: () => void;
+  onStart: (eventType?: string) => void;
   mobileMenu: boolean;
   setMobileMenu: (open: boolean) => void;
 }) {
@@ -400,7 +414,7 @@ function SiteHeader({
           >
             Каталог
           </NavButton>
-          <NavButton active={screen === "builder"} onClick={onStart}>
+          <NavButton active={screen === "builder"} onClick={() => onStart()}>
             Конструктор
           </NavButton>
           <NavButton
@@ -438,7 +452,7 @@ function SiteHeader({
           </button>
           <button
             className="hidden rounded-xl bg-[#17172b] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-600 sm:block"
-            onClick={onStart}
+            onClick={() => onStart()}
           >
             Собрать событие
           </button>
@@ -464,7 +478,7 @@ function SiteHeader({
             >
               Каталог
             </button>
-            <button className="mobile-nav-link" onClick={onStart}>
+            <button className="mobile-nav-link" onClick={() => onStart()}>
               Конструктор
             </button>
             <button
@@ -512,7 +526,7 @@ function HomeScreen({
   cart,
   favorites,
 }: {
-  onStart: () => void;
+  onStart: (eventType?: string) => void;
   onCatalog: (category?: CategoryId | "all") => void;
   onAdmin: () => void;
   onToggleCart: (id: string) => void;
@@ -536,22 +550,22 @@ function HomeScreen({
               <MapPin size={14} /> Архангельск · первый пилотный город
             </div>
             <h1 className="max-w-[760px] text-[clamp(3.3rem,7vw,6.8rem)] font-black leading-[.92] tracking-normal text-[#101827]">
-              Соберите праздник
+              Праздник начинается
               <br />
-              <span className="text-[#1756c9]">в одном месте</span>
+              <span className="text-[#1756c9]">с одного выбора</span>
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
-              Площадки, еда, ведущие, декор и техника — соберите событие по своему сценарию и отправьте одну понятную заявку.
+              Выберите повод, дату и бюджет — покажем, что подойдёт именно вам. Площадка, еда и развлечения соберутся в одну понятную заявку.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <button className="primary-button" onClick={onStart}>
-                Собрать событие <ArrowRight size={18} />
+              <button className="primary-button" onClick={() => onStart()}>
+                Подобрать всё для праздника <ArrowRight size={18} />
               </button>
               <button
                 className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white/90 px-6 py-3.5 text-sm font-black text-slate-800 shadow-sm backdrop-blur transition hover:border-blue-200 hover:text-blue-700"
                 onClick={() => onCatalog("all")}
               >
-                Посмотреть демо-каталог
+                Сначала посмотреть варианты
               </button>
             </div>
             <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-slate-600">
@@ -643,39 +657,73 @@ function HomeScreen({
             </div>
           </div>
         </div>
+        <div className="mx-auto -mt-12 max-w-[1240px] px-5 pb-14 lg:px-8">
+          <div className="rounded-[28px] border border-white bg-white/90 p-4 shadow-[0_22px_65px_rgba(23,86,201,.12)] backdrop-blur sm:p-5">
+            <p className="px-2 pb-3 text-xs font-black uppercase tracking-[.14em] text-slate-400">
+              Что отмечаем?
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Детский день рождения", "Игры, торт и яркие эмоции"],
+                ["Семейный праздник", "Уютно для детей и взрослых"],
+                ["Новогодний праздник", "Дед Мороз, Снегурочка и шоу"],
+                ["Корпоратив", "Площадка, программа и еда"],
+              ].map(([title, text]) => (
+                <button
+                  key={title}
+                  onClick={() => onStart(title)}
+                  className="group rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4 text-left transition hover:border-blue-200 hover:bg-blue-50"
+                >
+                  <span className="flex items-center justify-between text-sm font-black text-slate-900">
+                    {title}
+                    <ArrowRight size={15} className="text-blue-600 transition group-hover:translate-x-1" />
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-slate-500">{text}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </section>
 
       <section className="border-y border-zinc-200/70 bg-[#f7f7fb] py-20">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <SectionHeading
             eyebrow="Категории"
-            title="Соберите нужное — без лишнего"
-            text="Начните с одной услуги или сложите полноценную программу. В демо-каталоге нет реальных подрядчиков и неподтверждённых обещаний."
+            title="Что добавим в ваш праздник?"
+            text="Можно начать с одного пункта или собрать всё сразу. Мы запомним дату, число гостей и бюджет — вам не придётся повторять это каждому подрядчику."
           />
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
             {categories.map((category, index) => (
               <button
                 key={category.id}
                 onClick={() => onCatalog(category.id)}
-                className="category-card group text-left"
+                className={`category-card group text-left ${index < 2 ? "lg:col-span-3" : "lg:col-span-2"}`}
               >
-                <span
-                  className={`grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br text-2xl font-black ${category.tone}`}
-                >
-                  {category.glyph}
-                </span>
-                <span className="mt-8 block text-lg font-black tracking-normal">
-                  {category.title}
-                </span>
-                <span className="mt-1 block text-sm leading-5 text-zinc-500">
-                  {category.subtitle}
-                </span>
-                <span className="mt-6 flex items-center justify-between text-xs font-bold text-zinc-400">
-                  0{index + 1}
-                  <ArrowRight
-                    size={16}
-                    className="transition-transform group-hover:translate-x-1 group-hover:text-indigo-600"
+                <span className="relative block h-32 overflow-hidden rounded-[22px] bg-slate-50">
+                  <img
+                    src={category.image}
+                    alt=""
+                    className="h-full w-full scale-[1.35] object-cover transition duration-500 group-hover:scale-[1.42]"
+                    style={{ objectPosition: category.imagePosition }}
                   />
+                  <span className={`absolute left-3 top-3 grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br text-lg font-black shadow-sm ${category.tone}`}>
+                    {category.glyph}
+                  </span>
+                </span>
+                <span className="mt-5 flex items-start justify-between gap-4">
+                  <span>
+                    <span className="block text-xl font-black tracking-normal">{category.title}</span>
+                    <span className="mt-1 block text-sm leading-5 text-zinc-500">{category.subtitle}</span>
+                  </span>
+                  <ArrowRight size={18} className="mt-1 shrink-0 text-blue-600 transition-transform group-hover:translate-x-1" />
+                </span>
+                <span className="mt-4 flex flex-wrap gap-1.5">
+                  {category.examples.map((example) => (
+                    <span key={example} className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
+                      {example}
+                    </span>
+                  ))}
                 </span>
               </button>
             ))}
@@ -687,9 +735,9 @@ function HomeScreen({
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <SectionHeading
-              eyebrow="Демонстрационные предложения"
-              title="Проверьте механику каталога"
-              text="Цены показаны только для тестирования корзины. Реальные карточки появятся после проверки поставщиков, условий и прав на материалы."
+              eyebrow="Первые партнёры"
+              title="Уже можно собирать живую заявку"
+              text="В каталоге появились первые компании, готовые получать обращения через Праздникс. Если цена зависит от сценария, мы честно показываем «по расчёту»."
             />
             <button
               className="secondary-button shrink-0"
@@ -727,7 +775,7 @@ function HomeScreen({
               </p>
               <button
                 className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-black text-[#17172b] transition hover:bg-violet-100"
-                onClick={onStart}
+                onClick={() => onStart()}
               >
                 Попробовать сценарий <ArrowRight size={17} />
               </button>
@@ -741,7 +789,7 @@ function HomeScreen({
               <StepCard
                 number="02"
                 title="Сравните варианты"
-                text="Категория, состав услуги и цена «от» видны до добавления."
+                text="Состав услуги и способ расчёта видны до добавления. Если фиксированной цены нет, отправим партнёру запрос."
               />
               <StepCard
                 number="03"
@@ -807,7 +855,7 @@ function HomeScreen({
               </div>
               <button
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-6 py-4 font-black text-indigo-700 transition hover:-translate-y-0.5"
-                onClick={onStart}
+                onClick={() => onStart()}
               >
                 <WandSparkles size={18} /> Начать подбор
               </button>
@@ -877,11 +925,11 @@ function BuilderScreen({
             <div>
               <span className="eyebrow">Шаг 1 из 2</span>
               <h1 className="mt-3 text-3xl font-black tracking-normal sm:text-5xl">
-                Расскажите о событии
+                Расскажите, каким будет праздник
               </h1>
               <p className="mt-4 max-w-2xl text-zinc-500">
-                Пока это только параметры подбора. Дата и услуги требуют
-                отдельного подтверждения исполнителями.
+                Ответьте на несколько простых вопросов. Мы используем их, чтобы
+                показать подходящие варианты и не выйти за ваш бюджет.
               </p>
               <div className="mt-9 grid gap-5 sm:grid-cols-2">
                 <Field label="Формат события" htmlFor="event-type">
@@ -898,6 +946,8 @@ function BuilderScreen({
                   >
                     <option>Детский день рождения</option>
                     <option>Семейный праздник</option>
+                    <option>Новогодний праздник</option>
+                    <option>Корпоратив</option>
                     <option>Выпускной</option>
                     <option>Другое событие</option>
                   </select>
@@ -992,11 +1042,11 @@ function BuilderScreen({
             <div>
               <span className="eyebrow">Шаг 2 из 2</span>
               <h1 className="mt-3 text-3xl font-black tracking-normal sm:text-5xl">
-                Выберите категории
+                Что хочется добавить?
               </h1>
               <p className="mt-4 max-w-2xl text-zinc-500">
-                Можно изменить выбор позже. Каталог покажет демо-предложения, а
-                корзина посчитает нижнюю границу стоимости.
+                Отметьте всё, что может понадобиться. Вы сможете спокойно
+                сравнить варианты, изменить количество гостей и убрать лишнее.
               </p>
               <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {categories.map((category) => {
@@ -1247,7 +1297,9 @@ function CatalogScreen({
                   В корзине: {cart.length}
                 </span>
                 <span className="block font-black">
-                  от {money.format(total)}
+                  {cartServices.some((service) => service.priceOnRequest)
+                    ? `${money.format(total)} + по расчёту`
+                    : `от ${money.format(total)}`}
                 </span>
               </span>
             </span>
@@ -1292,7 +1344,7 @@ function ServiceCard({
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10" />
         <span className="absolute left-5 top-5 rounded-full border border-white/30 bg-black/15 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.12em] text-white backdrop-blur">
-          Демо
+          {service.isPartner ? "Партнёр" : "Демо"}
         </span>
         <button
           className={`absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-white/90 transition hover:scale-105 ${
@@ -1314,9 +1366,20 @@ function ServiceCard({
         </span>
       </div>
       <div className="p-5">
-        <p className="text-[11px] font-bold uppercase tracking-[.12em] text-zinc-400">
-          {service.provider}
-        </p>
+        {service.providerUrl ? (
+          <a
+            href={service.providerUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[11px] font-bold uppercase tracking-[.12em] text-blue-600 hover:underline"
+          >
+            {service.provider} · открыть VK
+          </a>
+        ) : (
+          <p className="text-[11px] font-bold uppercase tracking-[.12em] text-zinc-400">
+            {service.provider}
+          </p>
+        )}
         <h2 className="mt-2 text-xl font-black tracking-normal">
           {service.title}
         </h2>
@@ -1339,10 +1402,10 @@ function ServiceCard({
         <div className="mt-5 flex items-end justify-between gap-3 border-t border-zinc-100 pt-5">
           <div>
             <span className="block text-[10px] font-bold uppercase tracking-[.12em] text-zinc-400">
-              Стоимость от
+              {service.priceOnRequest ? "Стоимость" : "Стоимость от"}
             </span>
             <span className="mt-1 block text-xl font-black">
-              {money.format(service.priceFrom)}
+              {service.priceOnRequest ? "По расчёту" : money.format(service.priceFrom)}
             </span>
           </div>
           <button
@@ -1548,6 +1611,7 @@ function CartScreen({
     (sum, service) => sum + serviceTotal(service),
     0,
   );
+  const hasPriceOnRequest = services.some((service) => service.priceOnRequest);
   const configuredRemaining = budget - configuredTotal;
 
   function updateCustomization(
@@ -1586,8 +1650,8 @@ function CartScreen({
               Проверьте состав
             </h1>
             <p className="mt-4 max-w-2xl text-zinc-500">
-              Это предварительный расчёт по минимальным ценам. Отправка формы
-              создаст демо-заявку, но не бронь.
+              Это предварительный расчёт. Для услуг «по расчёту» подрядчик
+              подтвердит стоимость после уточнения сценария. Заявка пока не является бронью.
             </p>
 
             {!services.length ? (
@@ -1597,7 +1661,7 @@ function CartScreen({
                   Корзина пока пустая
                 </h2>
                 <p className="mt-2 text-sm text-zinc-500">
-                  Добавьте хотя бы одну демо-услугу.
+                  Добавьте хотя бы одну услугу.
                 </p>
                 <button className="secondary-button mt-6" onClick={onBack}>
                   Открыть каталог
@@ -1620,7 +1684,7 @@ function CartScreen({
                         </span>
                         <div className="min-w-0 flex-1">
                           <span className="text-[10px] font-black uppercase tracking-[.12em] text-violet-600">
-                            Демо · настраиваемая услуга
+                            {service.isPartner ? "Партнёр · заявка на расчёт" : "Демо · настраиваемая услуга"}
                           </span>
                           <h2 className="mt-1 font-black leading-snug">
                             {service.title}
@@ -1631,7 +1695,9 @@ function CartScreen({
                         </div>
                         <div className="ml-auto flex flex-col items-end gap-2">
                           <span className="text-lg font-black">
-                            {money.format(serviceTotal(service))}
+                            {service.priceOnRequest
+                              ? "По расчёту"
+                              : money.format(serviceTotal(service))}
                           </span>
                           <button
                             className="inline-flex items-center gap-1 text-xs font-bold text-zinc-400 hover:text-rose-600"
@@ -1801,13 +1867,16 @@ function CartScreen({
                   )}
                   <div>
                     <p className="font-black">
-                      {configuredRemaining >= 0
+                      {hasPriceOnRequest
+                        ? `Известная часть сметы: ${money.format(configuredTotal)}`
+                        : configuredRemaining >= 0
                         ? `В пределах ориентира остаётся ${money.format(configuredRemaining)}`
                         : `Расчёт выше бюджета на ${money.format(Math.abs(configuredRemaining))}`}
                     </p>
                     <p className="mt-1 text-sm opacity-75">
-                      Бюджет: {money.format(budget)}. Итог изменится после
-                      уточнения состава и условий.
+                      Бюджет: {money.format(budget)}. {hasPriceOnRequest
+                        ? "Партнёры пришлют стоимость после уточнения деталей."
+                        : "Итог изменится после уточнения состава и условий."}
                     </p>
                   </div>
                 </div>
@@ -1832,7 +1901,9 @@ function CartScreen({
               />
               <SummaryLine
                 label="Предварительный расчёт"
-                value={money.format(configuredTotal)}
+                value={hasPriceOnRequest
+                  ? `${money.format(configuredTotal)} + по расчёту`
+                  : money.format(configuredTotal)}
                 strong
               />
             </div>
@@ -2276,8 +2347,8 @@ function SiteFooter({ onAdmin }: { onAdmin: () => void }) {
             </span>
           </div>
           <p className="mt-3 max-w-md text-sm leading-6 text-zinc-500">
-            Прототип маркетплейса-конструктора событий. Реальные исполнители,
-            цены, отзывы и гарантии пока не опубликованы.
+            Прототип маркетплейса-конструктора событий. Первые партнёры уже в
+            каталоге; свободные даты и итоговые цены подтверждаются после заявки.
           </p>
         </div>
         <div>
