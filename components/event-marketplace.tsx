@@ -90,9 +90,9 @@ function quantityLabel(model: "hourly" | "per_guest", value: number) {
 }
 
 function serviceImage(service: Service) {
-  if (service.category === "venues") return "/images/venue-loft.png";
+  if (service.category === "venues") return "/images/venue-minimal.png";
   if (service.category === "entertainment" || service.category === "food") {
-    return "/images/entertainment-catering.png";
+    return "/images/services-minimal.png";
   }
   return null;
 }
@@ -522,25 +522,25 @@ function HomeScreen({
 }) {
   return (
     <main>
-      <section className="relative isolate overflow-hidden bg-[#160f22] text-white">
+      <section className="relative isolate overflow-hidden bg-[#f8fafc]">
         <img
-          src="/images/prazdniks-hero.png"
-          alt="Демонстрационный образ праздника в светлом лофте"
-          className="absolute inset-0 -z-20 h-full w-full object-cover object-[62%_center]"
+          src="/images/prazdniks-hero-minimal.png"
+          alt="Минималистичная композиция для конструктора праздника"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[64%_center]"
         />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(20,11,32,.97)_0%,rgba(28,15,43,.87)_42%,rgba(18,11,30,.18)_76%,rgba(18,11,30,.35)_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-[#160f22]/70 to-transparent" />
-        <div className="mx-auto grid min-h-[720px] max-w-[1320px] items-center gap-12 px-5 py-16 lg:grid-cols-[.9fr_1.1fr] lg:px-10 lg:py-20">
+        <div className="absolute inset-0 -z-10 bg-white/48 lg:bg-transparent" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#f8fafc_0%,rgba(248,250,252,.98)_38%,rgba(248,250,252,.65)_56%,rgba(248,250,252,0)_78%)]" />
+        <div className="mx-auto grid min-h-[660px] max-w-[1320px] items-center gap-12 px-5 py-16 lg:grid-cols-[.9fr_1.1fr] lg:px-10 lg:py-20">
           <div className="relative z-10">
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white backdrop-blur">
+            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/85 px-3.5 py-2 text-xs font-bold text-blue-800 shadow-sm backdrop-blur">
               <MapPin size={14} /> Архангельск · первый пилотный город
             </div>
-            <h1 className="max-w-[760px] text-[clamp(3.35rem,7vw,7.2rem)] font-black leading-[.9] tracking-normal text-white">
-              Весь праздник.
+            <h1 className="max-w-[760px] text-[clamp(3.3rem,7vw,6.8rem)] font-black leading-[.92] tracking-normal text-[#101827]">
+              Соберите праздник
               <br />
-              <span className="font-serif font-normal italic text-[#ffad8c]">В одном месте.</span>
+              <span className="text-[#1756c9]">в одном месте</span>
             </h1>
-            <p className="mt-7 max-w-xl text-lg leading-8 text-white/72">
+            <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
               Площадки, еда, ведущие, декор и техника — соберите событие по своему сценарию и отправьте одну понятную заявку.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
@@ -548,13 +548,13 @@ function HomeScreen({
                 Собрать событие <ArrowRight size={18} />
               </button>
               <button
-                className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-black text-white backdrop-blur transition hover:bg-white/20"
+                className="inline-flex min-h-12 items-center justify-center rounded-2xl border border-slate-200 bg-white/90 px-6 py-3.5 text-sm font-black text-slate-800 shadow-sm backdrop-blur transition hover:border-blue-200 hover:text-blue-700"
                 onClick={() => onCatalog("all")}
               >
                 Посмотреть демо-каталог
               </button>
             </div>
-            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-white/70">
+            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-slate-600">
               <TrustPoint
                 icon={<ShieldCheck size={17} />}
                 text="Без оплаты в прототипе"
@@ -566,7 +566,7 @@ function HomeScreen({
             </div>
           </div>
 
-          <div className="relative mx-auto hidden w-full max-w-[540px] lg:block lg:translate-x-8">
+          <div className="hidden">
             <div className="relative overflow-hidden rounded-[36px] border border-white/20 bg-[#17172b]/88 p-7 text-white shadow-[0_35px_100px_rgba(0,0,0,.45)] backdrop-blur-xl">
               <div className="flex items-center justify-between">
                 <span className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-white/70">
