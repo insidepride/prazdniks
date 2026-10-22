@@ -3,7 +3,9 @@ export type CategoryId =
   | "entertainment"
   | "food"
   | "decor"
-  | "media";
+  | "media"
+  | "equipment"
+  | "logistics";
 
 export type RequestStatus =
   | "submitted"

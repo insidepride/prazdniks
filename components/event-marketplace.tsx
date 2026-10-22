@@ -70,12 +70,14 @@ const money = new Intl.NumberFormat("ru-RU", {
 });
 
 const searchVocabulary: Record<CategoryId, string> = {
-  venues: "зал помещение аренда лофт студия кафе ресторан",
+  venues: "зал помещение аренда лофт студия кафе ресторан база дом коттедж шатер загородная площадка",
   entertainment:
-    "ведущий аниматор персонаж ростовая кукла дед мороз снегурочка программа шоу",
-  food: "еда меню банкет фуршет доставка кейтеринг торт напитки на гостей",
-  decor: "украшение шары фотозона оформление сервировка декор",
-  media: "фотограф видео оператор музыка звук свет аппаратура диджей",
+    "ведущий диджей dj аниматор персонаж ростовая кукла дед мороз снегурочка программа шоу кавер группа музыкант вокалист саксофонист фокусник иллюзионист танцы огненное световое научное бумажное шоу мастер класс квест",
+  food: "еда меню банкет фуршет доставка кейтеринг торт напитки на гостей бар бармен официант кофе брейк сладкий стол",
+  decor: "украшение шары фотозона оформление сервировка декор декоратор флористика цветы полиграфия приглашения рассадка",
+  media: "фотограф видео оператор видеограф reels рилс контент аэросъемка дрон фотобудка видеоспиннер моментальная печать",
+  equipment: "звук свет аппаратура сцена экран проектор микрофон led шатер мебель посуда генератор обогреватель аренда оборудование",
+  logistics: "координатор организатор транспорт трансфер автобус микроавтобус водитель персонал официант гардероб уборка охрана няня грузчики доставка",
 };
 
 function formatEventDate(value: string) {
@@ -104,6 +106,9 @@ function serviceImage(service: Service) {
   if (service.category === "venues") return "/images/venue-minimal.png";
   if (service.category === "entertainment" || service.category === "food") {
     return "/images/services-minimal.png";
+  }
+  if (service.category === "equipment" || service.category === "logistics") {
+    return "/images/venue-minimal.png";
   }
   return null;
 }
@@ -595,7 +600,7 @@ function HomeScreen({
               <span className="text-[#1756c9]">с одного выбора</span>
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
-              Выберите повод, дату и бюджет — покажем, что подойдёт именно вам. Площадка, еда и развлечения соберутся в одну понятную заявку.
+              Выберите повод, дату и бюджет — покажем, что подойдёт именно вам. От площадки и еды до артистов, техники и трансфера — всё соберётся в одну понятную заявку.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <button className="primary-button" onClick={() => onStart()}>
@@ -731,14 +736,14 @@ function HomeScreen({
           <SectionHeading
             eyebrow="Категории"
             title="Что добавим в ваш праздник?"
-            text="Можно начать с одного пункта или собрать всё сразу. Мы запомним дату, число гостей и бюджет — вам не придётся повторять это каждому подрядчику."
+            text="Можно начать с одного пункта или собрать событие целиком. Внутри каждой сферы — отдельные компании и специалисты со своими услугами, поэтому предложения не смешиваются в одну бесконечную ленту."
           />
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
             {categories.map((category, index) => (
               <button
                 key={category.id}
                 onClick={() => onCatalog(category.id)}
-                className={`category-card group text-left ${index < 2 ? "lg:col-span-3" : "lg:col-span-2"}`}
+                className={`category-card group text-left ${index < 2 || index > 4 ? "lg:col-span-3" : "lg:col-span-2"}`}
               >
                 <span className="relative block h-32 overflow-hidden rounded-[22px] bg-slate-50">
                   <img
@@ -767,6 +772,26 @@ function HomeScreen({
                 </span>
               </button>
             ))}
+          </div>
+          <div className="mt-7 rounded-[28px] border border-slate-200 bg-white p-5 sm:p-7">
+            <div className="grid gap-5 lg:grid-cols-[.72fr_1.28fr] lg:items-center">
+              <div>
+                <span className="eyebrow">Неочевидное, но важное</span>
+                <h3 className="mt-3 text-2xl font-black tracking-normal text-slate-950">
+                  Праздник держится не только на ведущем
+                </h3>
+                <p className="mt-3 text-sm leading-6 text-slate-600">
+                  Координатор, трансфер, гардероб, уборка, няня, монтажники и резервное питание часто незаметны гостям — и именно они спасают сложный день.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {["координатор", "трансфер гостей", "официанты", "гардероб", "няня", "монтаж и демонтаж", "генератор", "охрана", "клининг", "доставка и грузчики"].map((role) => (
+                  <span key={role} className="rounded-full bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700">
+                    {role}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1202,15 +1227,15 @@ function CatalogScreen({
     <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] pb-28">
       <section className="border-b border-zinc-200/70 bg-white py-12">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
-          <span className="eyebrow">Компании Архангельска</span>
+          <span className="eyebrow">Исполнители Архангельска</span>
           <div className="mt-3 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div>
               <h1 className="text-4xl font-black tracking-normal sm:text-6xl">
-                Сначала выберите компанию
+                Сначала выберите исполнителя
               </h1>
               <p className="mt-4 max-w-2xl text-zinc-500">
-                Откройте витрину исполнителя, сравните его услуги и только потом
-                добавляйте нужное в заявку. Так предложения разных компаний не смешиваются.
+                Откройте профиль компании или специалиста, сравните его услуги и только потом
+                добавляйте нужное в заявку. Так предложения разных исполнителей не смешиваются.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-bold text-zinc-600">
@@ -1413,7 +1438,7 @@ function ProviderCard({
             </span>
           )}
           <span className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-[11px] font-black ${lead.isPartner ? "bg-emerald-500 text-white" : "bg-white/90 text-zinc-700"}`}>
-            {lead.isPartner ? "Партнёр Праздникса" : "Демо-компания"}
+            {lead.isPartner ? "Партнёр Праздникса" : "Демо-профиль"}
           </span>
         </span>
         <span className="block p-5">
@@ -1435,7 +1460,7 @@ function ProviderCard({
             {minPrice === null ? "Стоимость по расчёту" : `от ${money.format(minPrice)}`}
           </span>
           <span className="mt-4 block rounded-2xl bg-blue-50 px-4 py-3 text-center text-sm font-black text-blue-700">
-            Открыть витрину компании
+            Открыть профиль и услуги
           </span>
         </span>
       </button>
@@ -1470,7 +1495,7 @@ function ProviderScreen({
       <section className="border-b border-zinc-200/70 bg-white">
         <div className="mx-auto max-w-[1240px] px-5 py-8 lg:px-8 lg:py-12">
           <button className="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-blue-700" onClick={onBack}>
-            <ArrowLeft size={17} /> Вернуться к компаниям
+            <ArrowLeft size={17} /> Вернуться к исполнителям
           </button>
           <div className="mt-7 grid gap-7 lg:grid-cols-[1.15fr_.85fr] lg:items-center">
             <div>
@@ -1484,13 +1509,13 @@ function ProviderScreen({
               </div>
               <h1 className="mt-4 text-4xl font-black tracking-normal sm:text-6xl">{provider}</h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-500">
-                {lead.summary.replace(/[.!?]+$/, "")}. Выберите подходящее предложение этой компании — другие исполнители здесь не смешиваются.
+                {lead.summary.replace(/[.!?]+$/, "")}. Выберите подходящее предложение этого исполнителя — другие профили здесь не смешиваются.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-bold text-zinc-600">
                 <span className="summary-pill"><MapPin size={14} /> {lead.coverage}</span>
                 {lead.providerUrl && (
                   <a className="summary-pill transition hover:text-blue-700" href={lead.providerUrl} target="_blank" rel="noreferrer">
-                    Страница компании <ArrowRight size={14} />
+                    Страница исполнителя <ArrowRight size={14} />
                   </a>
                 )}
               </div>
@@ -1508,7 +1533,7 @@ function ProviderScreen({
 
       <section className="mx-auto max-w-[1240px] px-5 py-10 lg:px-8">
         <div className="mb-6">
-          <span className="eyebrow">Витрина компании</span>
+          <span className="eyebrow">Профиль исполнителя</span>
           <h2 className="mt-2 text-3xl font-black">Что можно заказать</h2>
         </div>
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
