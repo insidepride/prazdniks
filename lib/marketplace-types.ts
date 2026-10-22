@@ -32,6 +32,7 @@ export type Service = {
   isPartner?: boolean;
   providerUrl?: string;
   priceOnRequest?: boolean;
+  bookingMode?: "instant" | "request";
   pricing?: {
     model: "hourly" | "per_guest";
     unitPrice: number;
@@ -47,6 +48,19 @@ export type Service = {
     priceMode: "flat" | "per_unit";
   }>;
 };
+
+export type Review = {
+  id: string;
+  provider: string;
+  orderId: string;
+  author: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+  verified: boolean;
+};
+
+export type AvailabilityState = "available" | "busy" | "request";
 
 export type EventDraft = {
   eventType: string;

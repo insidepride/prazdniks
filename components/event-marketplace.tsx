@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  CalendarCheck2,
   Check,
   CheckCircle2,
   CircleAlert,
@@ -13,6 +14,7 @@ import {
   Heart,
   Home,
   LayoutDashboard,
+  ListChecks,
   MapPin,
   Menu,
   Minus,
@@ -22,6 +24,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Trash2,
   UsersRound,
   WandSparkles,
@@ -41,7 +44,9 @@ import type {
   DemoInquiry,
   EventDraft,
   RequestStatus,
+  Review,
   Service,
+  AvailabilityState,
   VendorResponseStatus,
 } from "@/lib/marketplace-types";
 
@@ -53,6 +58,7 @@ type Screen =
   | "favorites"
   | "cart"
   | "success"
+  | "vendor"
   | "admin";
 
 type SortOrder = "recommended" | "price-asc" | "price-desc";
@@ -103,12 +109,12 @@ function quantityLabel(model: "hourly" | "per_guest", value: number) {
 
 function serviceImage(service: Service) {
   if (service.image) return service.image;
-  if (service.category === "venues") return "/images/venue-minimal.png";
+  if (service.category === "venues") return "/images/venue-warm-v2.png";
   if (service.category === "entertainment" || service.category === "food") {
-    return "/images/services-minimal.png";
+    return "/images/services-warm-v2.png";
   }
   if (service.category === "equipment" || service.category === "logistics") {
-    return "/images/venue-minimal.png";
+    return "/images/venue-warm-v2.png";
   }
   return null;
 }
@@ -163,6 +169,7 @@ export function EventMarketplace() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [submittedId, setSubmittedId] = useState("");
   const [storageReady, setStorageReady] = useState(false);
+  const [reviews, setReviews] = useState<Review[]>([]);
 
   useEffect(() => {
     try {
@@ -172,12 +179,28 @@ export function EventMarketplace() {
         localStorage.getItem("prazdniks-favorites") ?? localStorage.getItem("soberyom-favorites") ?? "[]",
       );
       if (Array.isArray(savedCart)) {
+        // Восстановление внешнего browser storage — единственная цель этого mount-effect.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setCart(savedCart.filter((id): id is string => typeof id === "string" && validIds.has(id)));
       }
       if (Array.isArray(savedFavorites)) {
         setFavorites(
           savedFavorites.filter(
             (id): id is string => typeof id === "string" && validIds.has(id),
+          ),
+        );
+      }
+      const savedReviews = JSON.parse(
+        localStorage.getItem("prazdniks-reviews") ?? "[]",
+      );
+      if (Array.isArray(savedReviews)) {
+        setReviews(
+          savedReviews.filter(
+            (review): review is Review =>
+              review &&
+              typeof review.id === "string" &&
+              typeof review.provider === "string" &&
+              typeof review.rating === "number",
           ),
         );
       }
@@ -192,7 +215,8 @@ export function EventMarketplace() {
     if (!storageReady) return;
     localStorage.setItem("prazdniks-cart", JSON.stringify(cart));
     localStorage.setItem("prazdniks-favorites", JSON.stringify(favorites));
-  }, [cart, favorites, storageReady]);
+    localStorage.setItem("prazdniks-reviews", JSON.stringify(reviews));
+  }, [cart, favorites, reviews, storageReady]);
 
   const cartServices = useMemo(
     () =>
@@ -280,7 +304,7 @@ export function EventMarketplace() {
   }
 
   return (
-    <div className={`min-h-screen bg-[#f7f7fb] text-[#141429] ${screen === "admin" ? "" : "pb-20 md:pb-0"}`}>
+    <div className={`min-h-screen bg-[#fff8f1] text-[#2f211d] ${screen === "admin" || screen === "vendor" ? "" : "pb-20 md:pb-0"}`}>
       <SiteHeader
         screen={screen}
         cartCount={cart.length}
@@ -352,6 +376,8 @@ export function EventMarketplace() {
           onToggleFavorite={toggleFavorite}
           onBack={() => go("catalog")}
           onOpenCart={() => go("cart")}
+          reviews={reviews.filter((review) => review.provider === selectedProvider)}
+          onAddReview={(review) => setReviews((current) => [review, ...current])}
         />
       )}
       {screen === "favorites" && (
@@ -384,10 +410,13 @@ export function EventMarketplace() {
           onAdmin={() => go("admin")}
         />
       )}
+      {screen === "vendor" && <VendorPortal onBack={() => go("home")} />}
       {screen === "admin" && <AdminScreen onBack={() => go("home")} />}
 
-      {screen !== "admin" && <SiteFooter onAdmin={() => go("admin")} />}
-      {screen !== "admin" && (
+      {screen !== "admin" && screen !== "vendor" && (
+        <SiteFooter onAdmin={() => go("admin")} onVendor={() => go("vendor")} />
+      )}
+      {screen !== "admin" && screen !== "vendor" && (
         <MobileDock
           screen={screen}
           cartCount={cart.length}
@@ -424,7 +453,7 @@ function SiteHeader({
           onClick={() => onNavigate("home")}
           aria-label="На главную"
         >
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 via-indigo-600 to-sky-500 text-white shadow-lg shadow-indigo-200 transition-transform group-hover:-rotate-3">
+          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-[#b64f3b] via-[#d66f4f] to-[#b98945] text-white shadow-lg shadow-orange-200 transition-transform group-hover:-rotate-3">
             <Sparkles size={19} />
           </span>
           <span className="text-left leading-none">
@@ -449,6 +478,12 @@ function SiteHeader({
           </NavButton>
           <NavButton active={screen === "builder"} onClick={() => onStart()}>
             Конструктор
+          </NavButton>
+          <NavButton
+            active={screen === "vendor"}
+            onClick={() => onNavigate("vendor")}
+          >
+            Исполнителям
           </NavButton>
           <NavButton
             active={screen === "admin"}
@@ -478,13 +513,13 @@ function SiteHeader({
           >
             <ShoppingBag size={18} />
             {cartCount > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#7357ff] px-1 text-[10px] font-black text-white">
+              <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-[#b64f3b] px-1 text-[10px] font-black text-white">
                 {cartCount}
               </span>
             )}
           </button>
           <button
-            className="hidden rounded-xl bg-[#17172b] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-600 sm:block"
+            className="hidden rounded-xl bg-[#3f211c] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#b64f3b] sm:block"
             onClick={() => onStart()}
           >
             Собрать событие
@@ -505,6 +540,12 @@ function SiteHeader({
           aria-label="Мобильная навигация"
         >
           <div className="mx-auto grid max-w-[1240px] gap-2">
+            <button
+              className="mobile-nav-link"
+              onClick={() => onNavigate("vendor")}
+            >
+              Кабинет исполнителя
+            </button>
             <button
               className="mobile-nav-link"
               onClick={() => onNavigate("catalog")}
@@ -581,23 +622,23 @@ function HomeScreen({
 
   return (
     <main>
-      <section className="relative isolate overflow-hidden bg-[#f8fafc]">
+      <section className="relative isolate overflow-hidden bg-[#fff8f1]">
         <img
-          src="/images/prazdniks-hero-minimal.png"
+          src="/images/prazdniks-hero-warm-v2.png"
           alt="Минималистичная композиция для конструктора праздника"
           className="absolute inset-0 -z-20 h-full w-full object-cover object-[64%_center]"
         />
         <div className="absolute inset-0 -z-10 bg-white/48 lg:bg-transparent" />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#f8fafc_0%,rgba(248,250,252,.98)_38%,rgba(248,250,252,.65)_56%,rgba(248,250,252,0)_78%)]" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#fff8f1_0%,rgba(255,248,241,.98)_38%,rgba(255,248,241,.68)_56%,rgba(255,248,241,0)_78%)]" />
         <div className="mx-auto grid min-h-[660px] max-w-[1320px] items-center gap-12 px-5 py-16 lg:grid-cols-[.9fr_1.1fr] lg:px-10 lg:py-20">
           <div className="relative z-10">
             <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/85 px-3.5 py-2 text-xs font-bold text-blue-800 shadow-sm backdrop-blur">
               <MapPin size={14} /> Архангельск · первый пилотный город
             </div>
-            <h1 className="max-w-[760px] text-[clamp(3.3rem,7vw,6.8rem)] font-black leading-[.92] tracking-normal text-[#101827]">
+            <h1 className="max-w-[760px] text-[clamp(3.3rem,7vw,6.8rem)] font-black leading-[.92] tracking-normal text-[#2f211d]">
               Праздник начинается
               <br />
-              <span className="text-[#1756c9]">с одного выбора</span>
+              <span className="text-[#b64f3b]">с одного выбора</span>
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
               Выберите повод, дату и бюджет — покажем, что подойдёт именно вам. От площадки и еды до артистов, техники и трансфера — всё соберётся в одну понятную заявку.
@@ -626,7 +667,7 @@ function HomeScreen({
           </div>
 
           <div className="hidden">
-            <div className="relative overflow-hidden rounded-[36px] border border-white/20 bg-[#17172b]/88 p-7 text-white shadow-[0_35px_100px_rgba(0,0,0,.45)] backdrop-blur-xl">
+            <div className="relative overflow-hidden rounded-[36px] border border-white/20 bg-[#3f211c]/88 p-7 text-white shadow-[0_35px_100px_rgba(0,0,0,.35)] backdrop-blur-xl">
               <div className="flex items-center justify-between">
                 <span className="rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.13em] text-white/70">
                   Живой конструктор
@@ -658,7 +699,7 @@ function HomeScreen({
                   icon={<CalendarDays size={16} />}
                 />
               </div>
-              <div className="mt-6 rounded-[24px] bg-white p-5 text-[#17172b]">
+              <div className="mt-6 rounded-[24px] bg-white p-5 text-[#3f211c]">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-extrabold">Черновик события</span>
                   <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[.1em] text-amber-700">
@@ -691,7 +732,7 @@ function HomeScreen({
                 </div>
               </div>
             </div>
-            <div className="absolute -bottom-7 -left-5 hidden rotate-[-4deg] rounded-2xl border border-white bg-white px-4 py-3 text-[#17172b] shadow-xl sm:block">
+            <div className="absolute -bottom-7 -left-5 hidden rotate-[-4deg] rounded-2xl border border-white bg-white px-4 py-3 text-[#3f211c] shadow-xl sm:block">
               <span className="block text-[10px] font-bold uppercase tracking-[.12em] text-zinc-400">
                 Главное правило
               </span>
@@ -731,7 +772,7 @@ function HomeScreen({
         </div>
       </section>
 
-      <section className="border-y border-zinc-200/70 bg-[#f7f7fb] py-20">
+      <section className="border-y border-orange-100 bg-[#fff8f1] py-20">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <SectionHeading
             eyebrow="Категории"
@@ -824,7 +865,7 @@ function HomeScreen({
         </div>
       </section>
 
-      <section className="bg-[#17172b] py-20 text-white">
+      <section className="bg-[#3f211c] py-20 text-white">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <div className="grid gap-12 lg:grid-cols-[.8fr_1.2fr]">
             <div>
@@ -837,7 +878,7 @@ function HomeScreen({
                 фактическое подтверждение — клиент всегда понимает статус.
               </p>
               <button
-                className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-black text-[#17172b] transition hover:bg-violet-100"
+                className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-black text-[#3f211c] transition hover:bg-orange-100"
                 onClick={() => onStart()}
               >
                 Попробовать сценарий <ArrowRight size={17} />
@@ -869,7 +910,7 @@ function HomeScreen({
         </div>
       </section>
 
-      <section className="overflow-hidden bg-[#f7f7fb] py-20">
+      <section className="overflow-hidden bg-[#fff8f1] py-20">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <SectionHeading
             eyebrow="Расчёты и доверие"
@@ -902,7 +943,7 @@ function HomeScreen({
         </div>
       </section>
 
-      <section className="bg-[#f7f7fb] py-20">
+      <section className="bg-[#fff8f1] py-20">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <div className="overflow-hidden rounded-[36px] bg-gradient-to-br from-violet-600 via-indigo-600 to-sky-500 p-7 text-white shadow-[0_30px_80px_rgba(85,64,210,.2)] sm:p-12">
             <div className="grid items-end gap-10 lg:grid-cols-[1fr_auto]">
@@ -960,7 +1001,7 @@ function BuilderScreen({
         )
       : draft.categories.length > 0;
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] py-10 sm:py-14">
+    <main className="min-h-[calc(100vh-72px)] bg-[#fff8f1] py-10 sm:py-14">
       <div className="mx-auto max-w-[980px] px-5 lg:px-8">
         <button
           className="mb-7 inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-zinc-900"
@@ -1224,7 +1265,7 @@ function CatalogScreen({
   }, [services]);
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] pb-28">
+    <main className="min-h-[calc(100vh-72px)] bg-[#fff8f1] pb-28">
       <section className="border-b border-zinc-200/70 bg-white py-12">
         <div className="mx-auto max-w-[1240px] px-5 lg:px-8">
           <span className="eyebrow">Исполнители Архангельска</span>
@@ -1367,7 +1408,7 @@ function CatalogScreen({
       </section>
 
       {cart.length > 0 && (
-        <div className="fixed bottom-20 left-1/2 z-30 w-[min(680px,calc(100%-24px))] -translate-x-1/2 rounded-[22px] border border-white/60 bg-[#17172b]/95 p-3 text-white shadow-[0_18px_60px_rgba(20,20,45,.35)] backdrop-blur-xl md:bottom-4">
+        <div className="fixed bottom-20 left-1/2 z-30 w-[min(680px,calc(100%-24px))] -translate-x-1/2 rounded-[22px] border border-white/60 bg-[#3f211c]/95 p-3 text-white shadow-[0_18px_60px_rgba(78,38,27,.3)] backdrop-blur-xl md:bottom-4">
           <button
             className="flex w-full items-center justify-between gap-4 rounded-2xl px-2 py-1 text-left"
             onClick={onOpenCart}
@@ -1389,7 +1430,7 @@ function CatalogScreen({
                 </span>
               </span>
             </span>
-            <span className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-black text-[#17172b]">
+            <span className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-black text-[#3f211c]">
               Проверить <ArrowRight size={16} />
             </span>
           </button>
@@ -1477,6 +1518,8 @@ function ProviderScreen({
   onToggleFavorite,
   onBack,
   onOpenCart,
+  reviews,
+  onAddReview,
 }: {
   provider: string;
   services: Service[];
@@ -1486,12 +1529,44 @@ function ProviderScreen({
   onToggleFavorite: (id: string) => void;
   onBack: () => void;
   onOpenCart: () => void;
+  reviews: Review[];
+  onAddReview: (review: Review) => void;
 }) {
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewName, setReviewName] = useState("");
+  const [reviewOrder, setReviewOrder] = useState("");
+  const [reviewText, setReviewText] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewSent, setReviewSent] = useState(false);
   const lead = services[0];
   if (!lead) return null;
+  const averageRating = reviews.length
+    ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+    : 0;
+
+  function submitReview(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!reviewName.trim() || !reviewOrder.trim() || !reviewText.trim()) return;
+    onAddReview({
+      id: `review-${Date.now()}`,
+      provider,
+      orderId: reviewOrder.trim(),
+      author: reviewName.trim(),
+      rating: reviewRating,
+      text: reviewText.trim(),
+      createdAt: new Date().toLocaleDateString("ru-RU"),
+      verified: false,
+    });
+    setReviewName("");
+    setReviewOrder("");
+    setReviewText("");
+    setReviewRating(5);
+    setReviewOpen(false);
+    setReviewSent(true);
+  }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] pb-28">
+    <main className="min-h-[calc(100vh-72px)] bg-[#fff8f1] pb-28">
       <section className="border-b border-zinc-200/70 bg-white">
         <div className="mx-auto max-w-[1240px] px-5 py-8 lg:px-8 lg:py-12">
           <button className="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-blue-700" onClick={onBack}>
@@ -1513,6 +1588,10 @@ function ProviderScreen({
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3 text-sm font-bold text-zinc-600">
                 <span className="summary-pill"><MapPin size={14} /> {lead.coverage}</span>
+                <span className="summary-pill">
+                  <Star size={14} className="fill-amber-400 text-amber-400" />
+                  {reviews.length ? `${averageRating.toFixed(1)} · ${reviews.length}` : "Отзывов пока нет"}
+                </span>
                 {lead.providerUrl && (
                   <a className="summary-pill transition hover:text-blue-700" href={lead.providerUrl} target="_blank" rel="noreferrer">
                     Страница исполнителя <ArrowRight size={14} />
@@ -1550,9 +1629,80 @@ function ProviderScreen({
         </div>
       </section>
 
+      <section className="mx-auto max-w-[1240px] px-5 pb-10 lg:px-8">
+        <div className="rounded-[30px] border border-orange-100 bg-white p-5 shadow-sm sm:p-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="eyebrow">Отзывы после заказа</span>
+              <h2 className="mt-2 text-3xl font-black">Опыт заказчиков</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
+                В рабочей версии отзыв сможет оставить только заказчик завершённого заказа. Сейчас форма демонстрирует сценарий и сохраняет запись только на этом устройстве.
+              </p>
+            </div>
+            <button className="secondary-button" onClick={() => setReviewOpen((value) => !value)}>
+              <Star size={17} /> {reviewOpen ? "Закрыть форму" : "Оставить отзыв"}
+            </button>
+          </div>
+
+          {reviewSent && (
+            <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-900">
+              Отзыв сохранён в демо и ожидает проверки номера заказа.
+            </div>
+          )}
+
+          {reviewOpen && (
+            <form className="mt-6 grid gap-4 rounded-[24px] bg-[#fff8f1] p-5 sm:grid-cols-2" onSubmit={submitReview}>
+              <Field label="Ваше имя" htmlFor="review-name">
+                <input id="review-name" className="form-control" value={reviewName} onChange={(event) => setReviewName(event.target.value)} required />
+              </Field>
+              <Field label="Номер завершённого заказа" htmlFor="review-order" hint="для проверки">
+                <input id="review-order" className="form-control" placeholder="например, PRZ-1042" value={reviewOrder} onChange={(event) => setReviewOrder(event.target.value)} required />
+              </Field>
+              <div className="sm:col-span-2">
+                <p className="mb-2 text-sm font-black">Оценка</p>
+                <div className="flex gap-2" aria-label="Оценка от 1 до 5">
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <button key={value} type="button" className={`grid h-11 w-11 place-items-center rounded-xl border ${value <= reviewRating ? "border-amber-300 bg-amber-50 text-amber-500" : "border-zinc-200 bg-white text-zinc-300"}`} onClick={() => setReviewRating(value)} aria-label={`${value} из 5`}>
+                      <Star size={20} className={value <= reviewRating ? "fill-current" : ""} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <Field label="Что понравилось или что улучшить" htmlFor="review-text">
+                  <textarea id="review-text" className="min-h-28 w-full rounded-2xl border border-zinc-200 bg-white p-4 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-50" value={reviewText} onChange={(event) => setReviewText(event.target.value)} required />
+                </Field>
+              </div>
+              <button className="primary-button sm:col-span-2 sm:justify-self-start" type="submit">
+                Отправить на проверку
+              </button>
+            </form>
+          )}
+
+          <div className="mt-6 grid gap-3 md:grid-cols-2">
+            {reviews.length ? reviews.map((review) => (
+              <article key={review.id} className="rounded-[22px] border border-zinc-100 bg-[#fffaf5] p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex gap-0.5 text-amber-400">
+                    {[1, 2, 3, 4, 5].map((value) => <Star key={value} size={15} className={value <= review.rating ? "fill-current" : "text-zinc-200"} />)}
+                  </div>
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-black text-amber-900">Ожидает проверки</span>
+                </div>
+                <p className="mt-4 text-sm leading-6 text-zinc-700">{review.text}</p>
+                <p className="mt-4 text-xs font-bold text-zinc-400">{review.author} · {review.createdAt}</p>
+              </article>
+            )) : (
+              <p className="rounded-[22px] border border-dashed border-orange-200 bg-[#fffaf5] p-6 text-sm leading-6 text-zinc-500 md:col-span-2">
+                Здесь появятся только отзывы, связанные с выполненными заказами. Мы не добавляем выдуманные оценки исполнителям.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
       {cart.length > 0 && (
         <button
-          className="fixed bottom-20 left-1/2 z-30 flex w-[min(520px,calc(100%-24px))] -translate-x-1/2 items-center justify-between rounded-[20px] bg-[#17172b] px-5 py-4 text-left text-white shadow-2xl md:bottom-5"
+          className="fixed bottom-20 left-1/2 z-30 flex w-[min(520px,calc(100%-24px))] -translate-x-1/2 items-center justify-between rounded-[20px] bg-[#3f211c] px-5 py-4 text-left text-white shadow-2xl md:bottom-5"
           onClick={onOpenCart}
         >
           <span><span className="block text-xs text-white/55">В общей заявке</span><span className="font-black">{cart.length} позиций</span></span>
@@ -1662,7 +1812,7 @@ function ServiceCard({
             className={`inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-black transition ${
               inCart
                 ? "bg-emerald-50 text-emerald-700 hover:bg-rose-50 hover:text-rose-700"
-                : "bg-[#17172b] text-white hover:bg-indigo-600"
+                : "bg-[#3f211c] text-white hover:bg-[#b64f3b]"
             }`}
             onClick={onToggle}
           >
@@ -1698,7 +1848,7 @@ function FavoritesScreen({
   onCatalog: () => void;
 }) {
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] py-10 sm:py-14">
+    <main className="min-h-[calc(100vh-72px)] bg-[#fff8f1] py-10 sm:py-14">
       <section className="mx-auto max-w-[1240px] px-5 lg:px-8">
         <span className="eyebrow">Личная подборка</span>
         <h1 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">
@@ -1885,7 +2035,7 @@ function CartScreen({
   }
 
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f7f7fb] py-10 sm:py-14">
+    <main className="min-h-[calc(100vh-72px)] bg-[#fff8f1] py-10 sm:py-14">
       <div className="mx-auto max-w-[1120px] px-5 lg:px-8">
         <button
           className="mb-7 inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-zinc-900"
@@ -1958,7 +2108,7 @@ function CartScreen({
                         </div>
                       </div>
 
-                      <div className="mt-4 grid gap-4 rounded-2xl bg-[#f7f5ff] p-4">
+                      <div className="mt-4 grid gap-4 rounded-2xl bg-[#fff3e8] p-4">
                         {service.pricing && (
                           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                             <div>
@@ -2252,7 +2402,7 @@ function SuccessScreen({
   onAdmin: () => void;
 }) {
   return (
-    <main className="grid min-h-[calc(100vh-72px)] place-items-center bg-[#f7f7fb] px-5 py-12">
+    <main className="grid min-h-[calc(100vh-72px)] place-items-center bg-[#fff8f1] px-5 py-12">
       <section className="w-full max-w-[720px] rounded-[36px] border border-zinc-200 bg-white p-7 text-center shadow-[0_30px_90px_rgba(25,25,65,.1)] sm:p-12">
         <span className="mx-auto grid h-20 w-20 place-items-center rounded-[28px] bg-emerald-50 text-emerald-600">
           <PackageCheck size={38} />
@@ -2280,6 +2430,181 @@ function SuccessScreen({
           </button>
         </div>
       </section>
+    </main>
+  );
+}
+
+function VendorPortal({ onBack }: { onBack: () => void }) {
+  const providers = useMemo(
+    () => Array.from(new Set(demoServices.map((service) => service.provider))),
+    [],
+  );
+  const [provider, setProvider] = useState(
+    providers.includes("ЕЖЕВИКА ШОУ") ? "ЕЖЕВИКА ШОУ" : providers[0] ?? "",
+  );
+  const [availability, setAvailability] = useState<Record<string, AvailabilityState>>({});
+  const [responses, setResponses] = useState(demoVendorResponses);
+  const [ready, setReady] = useState(false);
+  const days = useMemo(
+    () =>
+      Array.from({ length: 14 }, (_, index) => {
+        const date = new Date();
+        date.setHours(12, 0, 0, 0);
+        date.setDate(date.getDate() + index);
+        return {
+          key: date.toISOString().slice(0, 10),
+          week: date.toLocaleDateString("ru-RU", { weekday: "short" }),
+          day: date.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }),
+        };
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("prazdniks-availability") ?? "{}");
+      if (saved && typeof saved === "object") {
+        // Восстановление внешнего browser storage — единственная цель этого mount-effect.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setAvailability(saved);
+      }
+    } catch {
+      // Демо продолжает работать даже после повреждения локального состояния.
+    } finally {
+      setReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (ready) localStorage.setItem("prazdniks-availability", JSON.stringify(availability));
+  }, [availability, ready]);
+
+  const providerServices = demoServices.filter((service) => service.provider === provider);
+  const providerResponses = responses.filter((response) => response.provider === provider);
+
+  function availabilityKey(date: string) {
+    return `${provider}::${date}`;
+  }
+
+  function setDay(date: string, state: AvailabilityState) {
+    setAvailability((current) => ({ ...current, [availabilityKey(date)]: state }));
+  }
+
+  function answer(id: string, status: VendorResponseStatus) {
+    setResponses((current) => current.map((response) => response.id === id ? { ...response, status, respondBy: status === "confirmed" ? "подтверждено исполнителем" : "исполнитель отказал" } : response));
+  }
+
+  return (
+    <main className="min-h-screen bg-[#fff7ef] p-4 sm:p-6">
+      <div className="mx-auto max-w-[1380px] overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-[0_24px_80px_rgba(102,51,28,.12)]">
+        <header className="flex flex-col gap-4 border-b border-orange-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#7a2e24] text-white"><CalendarCheck2 size={20} /></span>
+            <div>
+              <h1 className="font-black">Кабинет исполнителя</h1>
+              <p className="text-xs text-zinc-500">Даты, услуги и ответы на заявки в одном месте</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Демо без авторизации и облачной синхронизации</span>
+            <button className="secondary-button !px-4 !py-2.5" onClick={onBack}>Выйти</button>
+          </div>
+        </header>
+
+        <div className="grid lg:grid-cols-[280px_1fr]">
+          <aside className="border-b border-orange-100 bg-[#fffaf5] p-5 lg:border-b-0 lg:border-r">
+            <label className="text-xs font-black uppercase tracking-[.12em] text-zinc-400" htmlFor="vendor-provider">Профиль компании</label>
+            <select id="vendor-provider" className="form-control mt-2" value={provider} onChange={(event) => setProvider(event.target.value)}>
+              {providers.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+            <div className="mt-6 space-y-2">
+              <AdminNav active icon={<CalendarDays size={17} />} label="Календарь" count="14 дней" />
+              <AdminNav icon={<ClipboardList size={17} />} label="Новые заявки" count={String(providerResponses.filter((item) => item.status === "awaiting").length)} />
+              <AdminNav icon={<ListChecks size={17} />} label="Мои услуги" count={String(providerServices.length)} />
+            </div>
+            <div className="mt-7 rounded-2xl border border-orange-100 bg-white p-4 text-xs leading-5 text-zinc-600">
+              <strong className="block text-zinc-900">Как это будет работать</strong>
+              Точные слоты можно бронировать сразу. Сложные программы и расчёты сначала приходят исполнителю на подтверждение.
+            </div>
+          </aside>
+
+          <section className="min-w-0 p-5 sm:p-7">
+            <div className="grid gap-5 xl:grid-cols-[1.3fr_.7fr]">
+              <div>
+                <span className="eyebrow">Доступность</span>
+                <h2 className="mt-2 text-3xl font-black">Ближайшие две недели</h2>
+                <p className="mt-2 text-sm leading-6 text-zinc-500">Нажмите состояние дня. Для почасовых услуг следующим этапом станет настройка отдельных временных слотов и ресурсов.</p>
+                <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {days.map((date) => {
+                    const state = availability[availabilityKey(date.key)] ?? "request";
+                    return (
+                      <article key={date.key} className="rounded-[22px] border border-orange-100 bg-[#fffaf5] p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="font-black capitalize">{date.week}</span>
+                          <span className="text-xs font-bold text-zinc-400">{date.day}</span>
+                        </div>
+                        <div className="mt-4 grid grid-cols-3 gap-1.5">
+                          {([
+                            ["available", "Свободно", "bg-emerald-100 text-emerald-800"],
+                            ["busy", "Занято", "bg-rose-100 text-rose-800"],
+                            ["request", "Запрос", "bg-amber-100 text-amber-900"],
+                          ] as Array<[AvailabilityState, string, string]>).map(([value, label, tone]) => (
+                            <button key={value} type="button" className={`rounded-lg px-2 py-2 text-[10px] font-black ${state === value ? tone : "bg-white text-zinc-400"}`} onClick={() => setDay(date.key, value)}>{label}</button>
+                          ))}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <aside className="rounded-[26px] bg-[#3f211c] p-5 text-white">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-[.12em] text-white/45">Входящие запросы</p>
+                    <h3 className="mt-2 text-xl font-black">{provider}</h3>
+                  </div>
+                  <span className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-black">{providerResponses.length}</span>
+                </div>
+                <div className="mt-5 space-y-3">
+                  {providerResponses.length ? providerResponses.map((response) => (
+                    <article key={response.id} className="rounded-2xl border border-white/10 bg-white/7 p-4">
+                      <p className="font-black">{response.service}</p>
+                      <p className="mt-1 text-xs text-white/50">Заявка {response.inquiryId} · от {money.format(response.priceFrom)}</p>
+                      <span className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-[10px] font-black ${vendorStatusMeta[response.status].tone}`}>{vendorStatusMeta[response.status].label}</span>
+                      {response.status === "awaiting" && (
+                        <div className="mt-3 grid grid-cols-2 gap-2">
+                          <button className="rounded-xl bg-white px-3 py-2 text-xs font-black text-[#3f211c]" onClick={() => answer(response.id, "confirmed")}>Подтвердить</button>
+                          <button className="rounded-xl bg-white/10 px-3 py-2 text-xs font-black" onClick={() => answer(response.id, "declined")}>Отказать</button>
+                        </div>
+                      )}
+                    </article>
+                  )) : (
+                    <p className="rounded-2xl border border-dashed border-white/15 p-5 text-sm leading-6 text-white/55">Для этого демо-профиля новых запросов пока нет.</p>
+                  )}
+                </div>
+              </aside>
+            </div>
+
+            <div className="mt-8">
+              <span className="eyebrow">Витрина</span>
+              <h2 className="mt-2 text-2xl font-black">Услуги и режим бронирования</h2>
+              <div className="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {providerServices.map((service) => {
+                  const instant = service.bookingMode === "instant" || (!service.bookingMode && ["venues", "media"].includes(service.category) && !service.priceOnRequest);
+                  return (
+                    <article key={service.id} className="rounded-[22px] border border-zinc-100 bg-white p-5 shadow-sm">
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-black ${instant ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{instant ? "Точный слот" : "После подтверждения"}</span>
+                      <h3 className="mt-4 font-black">{service.title}</h3>
+                      <p className="mt-2 text-xs leading-5 text-zinc-500">{service.duration} · {service.priceOnRequest ? "индивидуальный расчёт" : `от ${money.format(service.priceFrom)}`}</p>
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
     </main>
   );
 }
@@ -2346,17 +2671,19 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
   const confirmedCount = selectedResponses.filter(
     (response) => response.status === "confirmed",
   ).length;
+  const providerCount = new Set(demoServices.map((service) => service.provider)).size;
+  const attentionCount = demoInquiries.filter((inquiry) => inquiryStatus(inquiry) === "needs_replacement").length;
   return (
-    <main className="min-h-[calc(100vh-72px)] bg-[#f2f3f7] p-4 sm:p-6">
-      <div className="mx-auto max-w-[1380px] overflow-hidden rounded-[28px] border border-zinc-200 bg-white shadow-[0_24px_80px_rgba(23,23,55,.1)]">
+    <main className="min-h-[calc(100vh-72px)] bg-[#fff7ef] p-4 sm:p-6">
+      <div className="mx-auto max-w-[1380px] overflow-hidden rounded-[28px] border border-orange-100 bg-white shadow-[0_24px_80px_rgba(102,51,28,.12)]">
         <header className="flex flex-col gap-4 border-b border-zinc-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#17172b] text-white">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#7a2e24] text-white">
               <LayoutDashboard size={19} />
             </span>
             <div>
-              <h1 className="font-black">Демо-центр заявок</h1>
-              <p className="text-xs text-zinc-400">Локальные тестовые данные</p>
+              <h1 className="font-black">Центр владельца «Праздникс»</h1>
+              <p className="text-xs text-zinc-400">Заказы, исполнители, сроки ответа и замены</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -2383,7 +2710,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
               <AdminNav
                 icon={<UsersRound size={17} />}
                 label="Подрядчики"
-                count={String(demoServices.length)}
+                count={String(providerCount)}
               />
               <AdminNav
                 icon={<PackageCheck size={17} />}
@@ -2391,13 +2718,26 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                 count={String(demoServices.length)}
               />
             </nav>
-            <div className="mt-8 rounded-2xl border border-violet-100 bg-violet-50 p-4 text-xs leading-5 text-violet-900">
-              <strong className="block">Рабочая схема MVP</strong>
-              Система раздаёт позиции подрядчикам, оператор подключается при
-              отказе или просрочке ответа.
+            <div className="mt-8 rounded-2xl border border-orange-100 bg-orange-50 p-4 text-xs leading-5 text-orange-950">
+              <strong className="block">Автоматизация с контролем</strong>
+              Система раздаёт позиции подрядчикам и напоминает о сроке. Владелец вмешивается при отказе, просрочке или споре.
             </div>
           </aside>
           <section className="min-w-0 p-4 sm:p-7">
+            <div className="mb-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                ["Новых заявок", String(demoInquiries.length), "Сегодня и ближайшие события"],
+                ["Нужны действия", String(attentionCount), "Отказы и поиск замены"],
+                ["Исполнителей", String(providerCount), "Партнёры и кандидаты"],
+                ["Ответ в срок", "2 часа", "После — напоминание оператору"],
+              ].map(([label, value, hint]) => (
+                <article key={label} className="rounded-[22px] border border-orange-100 bg-[#fffaf5] p-4">
+                  <p className="text-[10px] font-black uppercase tracking-[.12em] text-zinc-400">{label}</p>
+                  <p className="mt-2 text-2xl font-black text-[#7a2e24]">{value}</p>
+                  <p className="mt-1 text-xs leading-5 text-zinc-500">{hint}</p>
+                </article>
+              ))}
+            </div>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <span className="eyebrow">Операции</span>
@@ -2424,7 +2764,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                     <button
                       key={inquiry.id}
                       className={`grid w-full gap-3 border-b border-zinc-100 px-5 py-4 text-left transition last:border-0 sm:grid-cols-[1fr_150px_150px_52px] sm:items-center ${
-                        active ? "bg-indigo-50/60" : "hover:bg-zinc-50"
+                        active ? "bg-orange-50/70" : "hover:bg-zinc-50"
                       }`}
                       onClick={() => setSelected(inquiry)}
                     >
@@ -2449,7 +2789,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                   );
                 })}
               </div>
-              <aside className="rounded-[22px] bg-[#17172b] p-5 text-white">
+              <aside className="rounded-[22px] bg-[#3f211c] p-5 text-white">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white/50">
                     {selected.id}
@@ -2522,7 +2862,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
                             <div className="mt-3 grid grid-cols-2 gap-2">
                               <button
                                 type="button"
-                                className="rounded-xl bg-white px-3 py-2 text-xs font-black text-[#17172b]"
+                                className="rounded-xl bg-white px-3 py-2 text-xs font-black text-[#3f211c]"
                                 onClick={() =>
                                   updateVendorResponse(response.id, "confirmed")
                                 }
@@ -2585,7 +2925,7 @@ function AdminScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function SiteFooter({ onAdmin }: { onAdmin: () => void }) {
+function SiteFooter({ onAdmin, onVendor }: { onAdmin: () => void; onVendor: () => void }) {
   return (
     <footer className="border-t border-zinc-200 bg-white">
       <div className="mx-auto grid max-w-[1240px] gap-8 px-5 py-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
@@ -2619,8 +2959,9 @@ function SiteFooter({ onAdmin }: { onAdmin: () => void }) {
             className="mt-3 text-sm font-bold text-indigo-600 hover:underline"
             onClick={onAdmin}
           >
-            Демо-экран оператора
+            Центр владельца
           </button>
+          <button className="mt-3 block text-sm font-bold text-orange-700 hover:underline" onClick={onVendor}>Кабинет исполнителя</button>
           <p className="mt-3 text-xs text-zinc-400">Архангельск · 2026</p>
         </div>
       </div>
@@ -2849,7 +3190,7 @@ function FilterChip({
     <button
       className={`shrink-0 rounded-full px-4 py-2 text-xs font-black transition ${
         active
-          ? "bg-[#17172b] text-white"
+          ? "bg-[#3f211c] text-white"
           : "border border-zinc-200 bg-white text-zinc-600 hover:border-indigo-200"
       }`}
       onClick={onClick}
