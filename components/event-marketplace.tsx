@@ -108,15 +108,7 @@ function quantityLabel(model: "hourly" | "per_guest", value: number) {
 }
 
 function serviceImage(service: Service) {
-  if (service.image) return service.image;
-  if (service.category === "venues") return "/images/venue-warm-v2.png";
-  if (service.category === "entertainment" || service.category === "food") {
-    return "/images/services-warm-v2.png";
-  }
-  if (service.category === "equipment" || service.category === "logistics") {
-    return "/images/venue-warm-v2.png";
-  }
-  return null;
+  return service.image ?? null;
 }
 
 const statusMeta: Record<RequestStatus, { label: string; tone: string }> = {
@@ -218,6 +210,23 @@ export function EventMarketplace() {
     localStorage.setItem("prazdniks-reviews", JSON.stringify(reviews));
   }, [cart, favorites, reviews, storageReady]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    const frame = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      });
+    });
+    const timer = window.setTimeout(
+      () => window.scrollTo({ top: 0, left: 0, behavior: "auto" }),
+      120,
+    );
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [screen, selectedProvider, builderStep]);
+
   const cartServices = useMemo(
     () =>
       cart
@@ -256,7 +265,6 @@ export function EventMarketplace() {
   function go(next: Screen) {
     setScreen(next);
     setMobileMenu(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function startBuilder(eventType?: string) {
@@ -399,6 +407,7 @@ export function EventMarketplace() {
           onBack={() => go("catalog")}
           onSubmitted={(id) => {
             setSubmittedId(id);
+            setCart([]);
             go("success");
           }}
         />
@@ -461,7 +470,7 @@ function SiteHeader({
               Праздникс
             </span>
             <span className="mt-1 block text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-400">
-              пилотный каталог
+              праздники Архангельска
             </span>
           </span>
         </button>
@@ -477,7 +486,7 @@ function SiteHeader({
             Каталог
           </NavButton>
           <NavButton active={screen === "builder"} onClick={() => onStart()}>
-            Конструктор
+            Собрать праздник
           </NavButton>
           <NavButton
             active={screen === "vendor"}
@@ -489,7 +498,7 @@ function SiteHeader({
             active={screen === "admin"}
             onClick={() => onNavigate("admin")}
           >
-            Демо-админка
+            Для владельца
           </NavButton>
         </nav>
 
@@ -509,7 +518,7 @@ function SiteHeader({
           <button
             className="relative grid h-10 w-10 place-items-center rounded-xl border border-zinc-200 bg-white text-zinc-700 transition hover:border-indigo-200 hover:text-indigo-600"
             onClick={() => onNavigate("cart")}
-            aria-label={`Корзина, позиций: ${cartCount}`}
+            aria-label={`Заявка, выбрано позиций: ${cartCount}`}
           >
             <ShoppingBag size={18} />
             {cartCount > 0 && (
@@ -522,7 +531,7 @@ function SiteHeader({
             className="hidden rounded-xl bg-[#3f211c] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#b64f3b] sm:block"
             onClick={() => onStart()}
           >
-            Собрать событие
+            Собрать праздник
           </button>
           <button
             className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-200 md:hidden"
@@ -553,13 +562,13 @@ function SiteHeader({
               Каталог
             </button>
             <button className="mobile-nav-link" onClick={() => onStart()}>
-              Конструктор
+              Собрать праздник
             </button>
             <button
               className="mobile-nav-link"
               onClick={() => onNavigate("admin")}
             >
-              Демо-админка
+              Для владельца
             </button>
           </div>
         </nav>
@@ -633,15 +642,15 @@ function HomeScreen({
         <div className="mx-auto grid min-h-[660px] max-w-[1320px] items-center gap-12 px-5 py-16 lg:grid-cols-[.9fr_1.1fr] lg:px-10 lg:py-20">
           <div className="relative z-10">
             <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white/85 px-3.5 py-2 text-xs font-bold text-blue-800 shadow-sm backdrop-blur">
-              <MapPin size={14} /> Архангельск · первый пилотный город
+              <MapPin size={14} /> Архангельск · сервис для города
             </div>
             <h1 className="max-w-[760px] text-[clamp(3.3rem,7vw,6.8rem)] font-black leading-[.92] tracking-normal text-[#2f211d]">
-              Праздник начинается
+              Всё для праздника
               <br />
-              <span className="text-[#b64f3b]">с одного выбора</span>
+              <span className="text-[#b64f3b]">в одном месте</span>
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600">
-              Выберите повод, дату и бюджет — покажем, что подойдёт именно вам. От площадки и еды до артистов, техники и трансфера — всё соберётся в одну понятную заявку.
+              Выберите повод, дату и бюджет. Затем добавьте услуги конкретных компаний в одну заявку — без десятков звонков и потерянных переписок.
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <button className="primary-button" onClick={() => onStart()}>
@@ -657,11 +666,11 @@ function HomeScreen({
             <div className="mt-10 flex flex-wrap gap-x-7 gap-y-3 text-sm text-slate-600">
               <TrustPoint
                 icon={<ShieldCheck size={17} />}
-                text="Без оплаты в прототипе"
+                text="Без предоплаты до подтверждения"
               />
               <TrustPoint
                 icon={<CircleAlert size={17} />}
-                text="Доступность подтверждается вручную"
+                text="Дата и время согласуются с исполнителем"
               />
             </div>
           </div>
@@ -674,7 +683,7 @@ function HomeScreen({
                 </span>
                 <span className="flex items-center gap-1.5 text-xs text-white/60">
                   <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                  локальное демо
+                  предварительный расчёт
                 </span>
               </div>
               <div className="mt-10 grid gap-3 sm:grid-cols-2">
@@ -874,14 +883,13 @@ function HomeScreen({
                 Понятный путь до подтверждения
               </h2>
               <p className="mt-5 max-w-lg text-base leading-7 text-white/60">
-                Прототип специально разделяет расчёт, отправку запроса и
-                фактическое подтверждение — клиент всегда понимает статус.
+                Все выбранные услуги складываются в одну заявку. Сначала вы проверяете состав и смету, затем исполнители подтверждают цену, дату и время.
               </p>
               <button
                 className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3.5 text-sm font-black text-[#3f211c] transition hover:bg-orange-100"
                 onClick={() => onStart()}
               >
-                Попробовать сценарий <ArrowRight size={17} />
+                Собрать праздник <ArrowRight size={17} />
               </button>
             </div>
             <ol className="grid gap-4 sm:grid-cols-2">
@@ -897,8 +905,8 @@ function HomeScreen({
               />
               <StepCard
                 number="03"
-                title="Проверьте корзину"
-                text="Сервис предупреждает о превышении бюджета и неопределённой доступности."
+                title="Проверьте заявку"
+                text="Все услуги, дополнения, дата и контакты собраны на одном экране."
               />
               <StepCard
                 number="04"
@@ -915,7 +923,7 @@ function HomeScreen({
           <SectionHeading
             eyebrow="Расчёты и доверие"
             title="Сначала понятная смета — потом деньги"
-            text="Для прототипа выбран безопасный старт без встроенной оплаты. Так можно проверить спрос и работу подрядчиков, не маскируя заявку под готовую бронь."
+            text="До подтверждения исполнителя деньги не списываются. Вы видите предварительную смету и понимаете, за что платите."
           />
           <div className="mt-10 grid gap-5 lg:grid-cols-3">
             <PaymentStep
@@ -938,7 +946,7 @@ function HomeScreen({
             />
           </div>
           <p className="mt-6 max-w-3xl text-sm leading-6 text-zinc-500">
-            Размер комиссии, договорная схема, чеки и возвраты пока не утверждены — их нужно согласовать с платёжным провайдером, бухгалтером и юристом до запуска реальных оплат.
+            На первом этапе оплата проходит напрямую исполнителю после согласования. Единый платёж появится после подключения безопасной сделки и юридической схемы.
           </p>
         </div>
       </section>
@@ -953,8 +961,7 @@ function HomeScreen({
                   Не знаете, с чего начать? Составим черновик вместе.
                 </h2>
                 <p className="mt-5 max-w-2xl text-base leading-7 text-white/75">
-                  На старте подбор выполняется вручную. Это честнее, чем обещать
-                  автоматический алгоритм до появления проверенных данных.
+                  Ответьте на несколько вопросов — мы подскажем нужные категории и соберём выбранные услуги в одну заявку.
                 </p>
               </div>
               <button
@@ -970,7 +977,7 @@ function HomeScreen({
               className="text-xs font-semibold text-zinc-400 underline-offset-4 hover:text-zinc-700 hover:underline"
               onClick={onAdmin}
             >
-              Открыть демонстрационный экран оператора
+              Центр владельца
             </button>
           </div>
         </div>
@@ -1419,7 +1426,7 @@ function CatalogScreen({
               </span>
               <span>
                 <span className="block text-xs text-white/55">
-                  В корзине: {cart.length}
+                  В заявке: {cart.length}
                 </span>
                 <span className="block font-black">
                   {demoServices.some(
@@ -1479,7 +1486,7 @@ function ProviderCard({
             </span>
           )}
           <span className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-[11px] font-black ${lead.isPartner ? "bg-emerald-500 text-white" : "bg-white/90 text-zinc-700"}`}>
-            {lead.isPartner ? "Партнёр Праздникса" : "Демо-профиль"}
+            {lead.isPartner ? "Партнёр Праздникса" : "Пример профиля"}
           </span>
         </span>
         <span className="block p-5">
@@ -1576,7 +1583,7 @@ function ProviderScreen({
             <div>
               <div className="flex flex-wrap gap-2">
                 <span className={`rounded-full px-3 py-1.5 text-[11px] font-black ${lead.isPartner ? "bg-emerald-100 text-emerald-800" : "bg-zinc-100 text-zinc-600"}`}>
-                  {lead.isPartner ? "Проверенный партнёр" : "Демо-профиль"}
+                  {lead.isPartner ? "Проверенный партнёр" : "Пример профиля"}
                 </span>
                 <span className="rounded-full bg-blue-50 px-3 py-1.5 text-[11px] font-black text-blue-700">
                   {services.length} {services.length === 1 ? "услуга" : "предложений"}
@@ -1627,6 +1634,13 @@ function ProviderScreen({
             />
           ))}
         </div>
+        <BookingPicker
+          provider={provider}
+          services={services}
+          cart={cart}
+          onAdd={onToggleCart}
+          onOpenRequest={onOpenCart}
+        />
       </section>
 
       <section className="mx-auto max-w-[1240px] px-5 pb-10 lg:px-8">
@@ -1636,7 +1650,7 @@ function ProviderScreen({
               <span className="eyebrow">Отзывы после заказа</span>
               <h2 className="mt-2 text-3xl font-black">Опыт заказчиков</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-500">
-                В рабочей версии отзыв сможет оставить только заказчик завершённого заказа. Сейчас форма демонстрирует сценарий и сохраняет запись только на этом устройстве.
+                Отзыв можно оставить после завершённого заказа. Номер заказа помогает нам проверить, что услуга действительно была оказана.
               </p>
             </div>
             <button className="secondary-button" onClick={() => setReviewOpen((value) => !value)}>
@@ -1646,7 +1660,7 @@ function ProviderScreen({
 
           {reviewSent && (
             <div className="mt-5 rounded-2xl bg-amber-50 p-4 text-sm font-bold text-amber-900">
-              Отзыв сохранён в демо и ожидает проверки номера заказа.
+              Спасибо! Отзыв принят и ожидает проверки номера заказа.
             </div>
           )}
 
@@ -1713,6 +1727,114 @@ function ProviderScreen({
   );
 }
 
+function BookingPicker({
+  provider,
+  services,
+  cart,
+  onAdd,
+  onOpenRequest,
+}: {
+  provider: string;
+  services: Service[];
+  cart: string[];
+  onAdd: (id: string) => void;
+  onOpenRequest: () => void;
+}) {
+  const instantServices = services.filter(
+    (service) =>
+      service.bookingMode === "instant" ||
+      (!service.bookingMode && ["venues", "media"].includes(service.category) && !service.priceOnRequest),
+  );
+  const days = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, index) => {
+        const date = new Date();
+        date.setHours(12, 0, 0, 0);
+        date.setDate(date.getDate() + index);
+        return {
+          key: date.toISOString().slice(0, 10),
+          week: date.toLocaleDateString("ru-RU", { weekday: "short" }),
+          day: date.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }),
+        };
+      }),
+    [],
+  );
+  const times = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+  const [selectedService, setSelectedService] = useState(instantServices[0]?.id ?? services[0]?.id ?? "");
+  const [selectedDate, setSelectedDate] = useState(days[0]?.key ?? "");
+  const [selectedTime, setSelectedTime] = useState("");
+  const [availability, setAvailability] = useState<Record<string, AvailabilityState>>({});
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("prazdniks-availability") ?? "{}");
+      if (saved && typeof saved === "object") {
+        // Восстановление внешнего browser storage — единственная цель эффекта.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setAvailability(saved);
+      }
+    } catch {
+      setAvailability({});
+    }
+  }, [provider]);
+
+  if (!instantServices.length) return null;
+  const service = instantServices.find((item) => item.id === selectedService) ?? instantServices[0];
+  const stateFor = (time: string) =>
+    availability[`${provider}::${selectedDate}::${time}`] ??
+    availability[`${provider}::${selectedDate}`] ??
+    "request";
+
+  function addBooking() {
+    if (!cart.includes(service.id)) onAdd(service.id);
+    localStorage.setItem(
+      `prazdniks-booking-${service.id}`,
+      JSON.stringify({ provider, serviceId: service.id, date: selectedDate, time: selectedTime }),
+    );
+    onOpenRequest();
+  }
+
+  return (
+    <div className="mt-9 rounded-[30px] border border-orange-100 bg-white p-5 shadow-sm sm:p-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <span className="eyebrow">Дата и время</span>
+          <h2 className="mt-2 text-3xl font-black">Выберите удобный слот</h2>
+          <p className="mt-2 text-sm leading-6 text-zinc-500">Свободные часы можно выбрать сразу. Слоты «по запросу» исполнитель подтвердит после отправки заявки.</p>
+        </div>
+        {instantServices.length > 1 && (
+          <select className="form-control sm:max-w-xs" value={service.id} onChange={(event) => { setSelectedService(event.target.value); setSelectedTime(""); }}>
+            {instantServices.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="mt-6 flex gap-2 overflow-x-auto pb-2 scrollbar-none">
+        {days.map((date) => (
+          <button key={date.key} type="button" onClick={() => { setSelectedDate(date.key); setSelectedTime(""); }} className={`min-w-[94px] rounded-2xl border px-3 py-3 text-left transition ${selectedDate === date.key ? "border-[#b64f3b] bg-[#fff1e8] text-[#7a2e24]" : "border-zinc-200 bg-white text-zinc-600"}`}>
+            <span className="block text-xs font-bold capitalize">{date.week}</span>
+            <span className="mt-1 block font-black">{date.day}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+        {times.map((time) => {
+          const state = stateFor(time);
+          const disabled = state === "busy";
+          return (
+            <button key={time} type="button" disabled={disabled} onClick={() => setSelectedTime(time)} className={`rounded-xl border px-3 py-3 text-sm font-black transition ${disabled ? "cursor-not-allowed border-zinc-100 bg-zinc-100 text-zinc-300 line-through" : selectedTime === time ? "border-[#b64f3b] bg-[#b64f3b] text-white" : state === "available" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+              {time}
+              <span className="mt-1 block text-[9px] font-bold opacity-70">{disabled ? "занято" : state === "available" ? "свободно" : "уточнить"}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" disabled={!selectedTime} onClick={addBooking} className="primary-button mt-6 w-full disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto">
+        Добавить дату и время в заявку <ArrowRight size={17} />
+      </button>
+    </div>
+  );
+}
+
 function ServiceCard({
   service,
   inCart,
@@ -1744,7 +1866,7 @@ function ServiceCard({
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10" />
         <span className="absolute left-5 top-5 rounded-full border border-white/30 bg-black/15 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.12em] text-white backdrop-blur">
-          {service.isPartner ? "Партнёр" : "Демо"}
+          {service.isPartner ? "Партнёр" : "Пример услуги"}
         </span>
         <button
           className={`absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-white/90 transition hover:scale-105 ${
@@ -1822,7 +1944,7 @@ function ServiceCard({
               </>
             ) : (
               <>
-                <Plus size={16} /> В корзину
+                <Plus size={16} /> В заявку
               </>
             )}
           </button>
@@ -1909,7 +2031,7 @@ function MobileDock({
     { id: "home", label: "Главная", icon: <Home size={19} /> },
     { id: "catalog", label: "Каталог", icon: <Search size={19} /> },
     { id: "favorites", label: "Подборки", icon: <Heart size={19} />, count: favoriteCount },
-    { id: "cart", label: "Корзина", icon: <ShoppingBag size={19} />, count: cartCount },
+    { id: "cart", label: "Заявка", icon: <ShoppingBag size={19} />, count: cartCount },
   ];
   return (
     <nav className="fixed inset-x-3 bottom-3 z-50 grid grid-cols-4 rounded-[24px] border border-white/80 bg-white/95 p-1.5 shadow-[0_18px_55px_rgba(31,25,74,.2)] backdrop-blur-xl md:hidden" aria-label="Мобильная навигация">
@@ -1965,6 +2087,9 @@ function CartScreen({
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
   const [contactMode, setContactMode] = useState<"phone" | "vk">("phone");
+  const [bookingSelections, setBookingSelections] = useState<
+    Record<string, { date: string; time: string }>
+  >({});
   const [customizations, setCustomizations] = useState<
     Record<string, CartCustomization>
   >(() =>
@@ -1979,6 +2104,23 @@ function CartScreen({
       ]),
     ),
   );
+
+  useEffect(() => {
+    const restored: Record<string, { date: string; time: string }> = {};
+    services.forEach((service) => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(`prazdniks-booking-${service.id}`) ?? "null");
+        if (saved && typeof saved.date === "string" && typeof saved.time === "string") {
+          restored[service.id] = { date: saved.date, time: saved.time };
+        }
+      } catch {
+        // Повреждённая запись одного слота не должна ломать всю заявку.
+      }
+    });
+    // Восстанавливаем выбранные пользователем слоты из локального хранилища.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBookingSelections(restored);
+  }, [services]);
 
   function customizationFor(service: Service) {
     return (
@@ -2031,7 +2173,28 @@ function CartScreen({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!services.length || !name.trim() || !phone.trim() || !consent) return;
-    onSubmitted(`DEMO-${Date.now().toString().slice(-6)}`);
+    // Идентификатор создаётся только по действию пользователя, не во время рендера.
+    // eslint-disable-next-line react-hooks/purity
+    const id = `PRZ-${Date.now().toString().slice(-6)}`;
+    const stored = JSON.parse(localStorage.getItem("prazdniks-local-inquiries") ?? "[]");
+    const inquiry = {
+      id,
+      createdAt: new Date().toISOString(),
+      customer: name.trim(),
+      contact: phone.trim(),
+      contactMode,
+      draft,
+      services: services.map((service) => ({
+        id: service.id,
+        provider: service.provider,
+        title: service.title,
+        customization: customizationFor(service),
+        booking: JSON.parse(localStorage.getItem(`prazdniks-booking-${service.id}`) ?? "null"),
+      })),
+      total: configuredTotal,
+    };
+    localStorage.setItem("prazdniks-local-inquiries", JSON.stringify([inquiry, ...(Array.isArray(stored) ? stored : [])]));
+    onSubmitted(id);
   }
 
   return (
@@ -2045,7 +2208,7 @@ function CartScreen({
         </button>
         <div className="grid gap-6 lg:grid-cols-[1fr_390px] lg:items-start">
           <section>
-            <span className="eyebrow">Корзина события</span>
+            <span className="eyebrow">Ваша заявка</span>
             <h1 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">
               Проверьте состав
             </h1>
@@ -2058,7 +2221,7 @@ function CartScreen({
               <div className="mt-8 rounded-[28px] border border-dashed border-zinc-300 bg-white p-10 text-center">
                 <ShoppingBag className="mx-auto text-zinc-300" size={34} />
                 <h2 className="mt-4 text-xl font-black">
-                  Корзина пока пустая
+                  В заявке пока ничего нет
                 </h2>
                 <p className="mt-2 text-sm text-zinc-500">
                   Добавьте хотя бы одну услугу.
@@ -2084,7 +2247,7 @@ function CartScreen({
                         </span>
                         <div className="min-w-0 flex-1">
                           <span className="text-[10px] font-black uppercase tracking-[.12em] text-violet-600">
-                            {service.isPartner ? "Партнёр · заявка на расчёт" : "Демо · настраиваемая услуга"}
+                            {service.isPartner ? "Партнёр · заявка на расчёт" : "Настраиваемая услуга"}
                           </span>
                           <h2 className="mt-1 font-black leading-snug">
                             {service.title}
@@ -2092,6 +2255,11 @@ function CartScreen({
                           <p className="mt-1 text-xs text-zinc-500">
                             {service.coverage}
                           </p>
+                          {bookingSelections[service.id] && (
+                            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                              <CalendarCheck2 size={13} /> {formatEventDate(bookingSelections[service.id].date)} · {bookingSelections[service.id].time}
+                            </p>
+                          )}
                         </div>
                         <div className="ml-auto flex flex-col items-end gap-2">
                           <span className="text-lg font-black">
@@ -2287,9 +2455,7 @@ function CartScreen({
           <aside className="rounded-[30px] border border-zinc-200 bg-white p-6 shadow-[0_24px_65px_rgba(26,26,68,.08)] lg:sticky lg:top-24">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-black">Отправить запрос</h2>
-              <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[.1em] text-violet-700">
-                демо
-              </span>
+              <span className="rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[.1em] text-violet-700">2 шага</span>
             </div>
             <div className="mt-5 space-y-3 rounded-2xl bg-zinc-50 p-4 text-sm">
               <SummaryLine label="Услуг" value={String(services.length)} />
@@ -2322,7 +2488,7 @@ function CartScreen({
               <Field
                 label="Телефон или ссылка VK"
                 htmlFor="contact-value"
-                hint="В демо данные никуда не отправляются"
+                hint="для связи по этой заявке"
               >
                 <input
                   id="contact-value"
@@ -2365,7 +2531,7 @@ function CartScreen({
                 />
                 <span>
                   Я согласен на обработку введённых данных для ответа на этот
-                  запрос. В прототипе данные не сохраняются.
+                  запрос и связь со мной по выбранному способу.
                 </span>
               </label>
               <button
@@ -2378,7 +2544,7 @@ function CartScreen({
                 }
                 className="primary-button w-full disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Отправить демо-заявку <ArrowRight size={17} />
+                Отправить заявку <ArrowRight size={17} />
               </button>
             </form>
             <p className="mt-4 text-[11px] leading-4 text-zinc-400">
@@ -2407,18 +2573,16 @@ function SuccessScreen({
         <span className="mx-auto grid h-20 w-20 place-items-center rounded-[28px] bg-emerald-50 text-emerald-600">
           <PackageCheck size={38} />
         </span>
-        <span className="eyebrow mt-7">Запрос принят локально</span>
+        <span className="eyebrow mt-7">Черновик сохранён</span>
         <h1 className="mt-3 text-4xl font-black tracking-normal sm:text-5xl">
-          Демо-заявка создана
+          Заявка собрана
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-zinc-500">
-          В реальном MVP оператор увидит заявку, проверит доступность каждой
-          услуги и обновит статус. Сейчас данные не отправлялись и не
-          сохранялись.
+          На тестовом запуске заявка сохранена на этом устройстве. После подключения серверной отправки оператор получит её, проверит выбранные слоты и запросит подтверждение у исполнителей.
         </p>
         <div className="mx-auto mt-7 max-w-md rounded-2xl bg-zinc-50 p-4 text-left">
-          <SummaryLine label="Номер" value={id || "DEMO-LOCAL"} strong />
-          <SummaryLine label="Статус" value="Получена · ждёт проверки" />
+          <SummaryLine label="Номер" value={id || "PRZ-LOCAL"} strong />
+          <SummaryLine label="Статус" value="Сохранена · отправка не подключена" />
           <SummaryLine label="Бронь" value="Не создана" />
         </div>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
@@ -2426,7 +2590,7 @@ function SuccessScreen({
             На главную
           </button>
           <button className="secondary-button" onClick={onAdmin}>
-            Посмотреть админку
+            Центр владельца
           </button>
         </div>
       </section>
@@ -2445,6 +2609,7 @@ function VendorPortal({ onBack }: { onBack: () => void }) {
   const [availability, setAvailability] = useState<Record<string, AvailabilityState>>({});
   const [responses, setResponses] = useState(demoVendorResponses);
   const [ready, setReady] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("");
   const days = useMemo(
     () =>
       Array.from({ length: 14 }, (_, index) => {
@@ -2481,13 +2646,23 @@ function VendorPortal({ onBack }: { onBack: () => void }) {
 
   const providerServices = demoServices.filter((service) => service.provider === provider);
   const providerResponses = responses.filter((response) => response.provider === provider);
+  const activeDate = selectedDate || days[0]?.key || "";
+  const timeSlots = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00", "21:00"];
 
-  function availabilityKey(date: string) {
-    return `${provider}::${date}`;
+  function availabilityKey(date: string, time?: string) {
+    return time ? `${provider}::${date}::${time}` : `${provider}::${date}`;
   }
 
   function setDay(date: string, state: AvailabilityState) {
-    setAvailability((current) => ({ ...current, [availabilityKey(date)]: state }));
+    setAvailability((current) => {
+      const next = { ...current, [availabilityKey(date)]: state };
+      timeSlots.forEach((time) => { next[availabilityKey(date, time)] = state; });
+      return next;
+    });
+  }
+
+  function setSlot(date: string, time: string, state: AvailabilityState) {
+    setAvailability((current) => ({ ...current, [availabilityKey(date, time)]: state }));
   }
 
   function answer(id: string, status: VendorResponseStatus) {
@@ -2506,7 +2681,7 @@ function VendorPortal({ onBack }: { onBack: () => void }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Демо без авторизации и облачной синхронизации</span>
+            <span className="rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900">Тестовый кабинет · изменения сохраняются на этом устройстве</span>
             <button className="secondary-button !px-4 !py-2.5" onClick={onBack}>Выйти</button>
           </div>
         </header>
@@ -2532,27 +2707,30 @@ function VendorPortal({ onBack }: { onBack: () => void }) {
             <div className="grid gap-5 xl:grid-cols-[1.3fr_.7fr]">
               <div>
                 <span className="eyebrow">Доступность</span>
-                <h2 className="mt-2 text-3xl font-black">Ближайшие две недели</h2>
-                <p className="mt-2 text-sm leading-6 text-zinc-500">Нажмите состояние дня. Для почасовых услуг следующим этапом станет настройка отдельных временных слотов и ресурсов.</p>
-                <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {days.map((date) => {
-                    const state = availability[availabilityKey(date.key)] ?? "request";
+                <h2 className="mt-2 text-3xl font-black">Дни и часы работы</h2>
+                <p className="mt-2 text-sm leading-6 text-zinc-500">Выберите день, затем отметьте каждый час: свободен, занят или доступен только после подтверждения.</p>
+                <div className="mt-6 flex gap-2 overflow-x-auto pb-2 scrollbar-none">
+                  {days.map((date) => (
+                    <button key={date.key} type="button" onClick={() => setSelectedDate(date.key)} className={`min-w-[94px] rounded-2xl border px-3 py-3 text-left transition ${activeDate === date.key ? "border-[#b64f3b] bg-[#fff1e8] text-[#7a2e24]" : "border-orange-100 bg-white text-zinc-600"}`}>
+                      <span className="block text-xs font-bold capitalize">{date.week}</span>
+                      <span className="mt-1 block font-black">{date.day}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" className="rounded-xl bg-emerald-100 px-3 py-2 text-xs font-black text-emerald-800" onClick={() => setDay(activeDate, "available")}>Открыть весь день</button>
+                  <button type="button" className="rounded-xl bg-rose-100 px-3 py-2 text-xs font-black text-rose-800" onClick={() => setDay(activeDate, "busy")}>Закрыть весь день</button>
+                  <button type="button" className="rounded-xl bg-amber-100 px-3 py-2 text-xs font-black text-amber-900" onClick={() => setDay(activeDate, "request")}>Всё по запросу</button>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+                  {timeSlots.map((time) => {
+                    const state = availability[availabilityKey(activeDate, time)] ?? availability[availabilityKey(activeDate)] ?? "request";
+                    const nextState: AvailabilityState = state === "available" ? "busy" : state === "busy" ? "request" : "available";
                     return (
-                      <article key={date.key} className="rounded-[22px] border border-orange-100 bg-[#fffaf5] p-4">
-                        <div className="flex items-center justify-between">
-                          <span className="font-black capitalize">{date.week}</span>
-                          <span className="text-xs font-bold text-zinc-400">{date.day}</span>
-                        </div>
-                        <div className="mt-4 grid grid-cols-3 gap-1.5">
-                          {([
-                            ["available", "Свободно", "bg-emerald-100 text-emerald-800"],
-                            ["busy", "Занято", "bg-rose-100 text-rose-800"],
-                            ["request", "Запрос", "bg-amber-100 text-amber-900"],
-                          ] as Array<[AvailabilityState, string, string]>).map(([value, label, tone]) => (
-                            <button key={value} type="button" className={`rounded-lg px-2 py-2 text-[10px] font-black ${state === value ? tone : "bg-white text-zinc-400"}`} onClick={() => setDay(date.key, value)}>{label}</button>
-                          ))}
-                        </div>
-                      </article>
+                      <button key={time} type="button" onClick={() => setSlot(activeDate, time, nextState)} className={`rounded-2xl border p-3 text-left transition ${state === "available" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : state === "busy" ? "border-rose-200 bg-rose-50 text-rose-900" : "border-amber-200 bg-amber-50 text-amber-950"}`}>
+                        <span className="block font-black">{time}</span>
+                        <span className="mt-1 block text-[10px] font-bold opacity-70">{state === "available" ? "Свободно" : state === "busy" ? "Занято" : "По запросу"}</span>
+                      </button>
                     );
                   })}
                 </div>
@@ -2580,7 +2758,7 @@ function VendorPortal({ onBack }: { onBack: () => void }) {
                       )}
                     </article>
                   )) : (
-                    <p className="rounded-2xl border border-dashed border-white/15 p-5 text-sm leading-6 text-white/55">Для этого демо-профиля новых запросов пока нет.</p>
+                    <p className="rounded-2xl border border-dashed border-white/15 p-5 text-sm leading-6 text-white/55">Для этого профиля новых запросов пока нет.</p>
                   )}
                 </div>
               </aside>
@@ -2937,8 +3115,7 @@ function SiteFooter({ onAdmin, onVendor }: { onAdmin: () => void; onVendor: () =
             </span>
           </div>
           <p className="mt-3 max-w-md text-sm leading-6 text-zinc-500">
-            Прототип маркетплейса-конструктора событий. Первые партнёры уже в
-            каталоге; свободные даты и итоговые цены подтверждаются после заявки.
+            Площадки, артисты, оформление, еда и специалисты Архангельска в одной заявке. Свободные даты и итоговые цены подтверждает исполнитель.
           </p>
         </div>
         <div>
@@ -2953,7 +3130,7 @@ function SiteFooter({ onAdmin, onVendor }: { onAdmin: () => void; onVendor: () =
         </div>
         <div>
           <p className="text-xs font-black uppercase tracking-[.12em] text-zinc-400">
-            Прототип
+            Кабинеты
           </p>
           <button
             className="mt-3 text-sm font-bold text-indigo-600 hover:underline"
