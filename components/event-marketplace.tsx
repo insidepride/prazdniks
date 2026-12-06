@@ -10,7 +10,15 @@ import type { CategoryId, DirectoryCategory, Provider } from "@/lib/marketplace-
 type View = { kind: "home" } | { kind: "favorites" } | { kind: "provider"; id: string };
 const icons: Record<CategoryId, LucideIcon> = { planning: Users, "hosts-music": Mic2, shows: PartyPopper, "photo-video": Camera, venues: Building2, food: CakeSlice, decor: Palette, equipment: Lightbulb, rentals: TentTree, transport: Car, beauty: WandSparkles, fashion: Shirt, "print-gifts": Sparkles, kids: Sparkles, staff: ShieldCheck, weddings: Heart, corporate: Store, other: Users };
 const featuredIds: CategoryId[] = ["hosts-music", "photo-video", "venues", "food", "decor", "shows"];
-const categoryImage = (id: CategoryId) => ["venues", "decor", "food"].includes(id) ? "/images/prazdniks-editorial-space-v1.png" : "/images/prazdniks-editorial-creative-v1.png";
+const categoryImages: Partial<Record<CategoryId, string>> = {
+  "hosts-music": "/images/category-hosts-music-v2.png",
+  shows: "/images/category-shows-v2.png",
+  "photo-video": "/images/category-photo-video-v2.png",
+  venues: "/images/category-venues-v2.png",
+  food: "/images/category-food-v2.png",
+  decor: "/images/category-decor-v2.png",
+};
+const categoryImage = (id: CategoryId) => categoryImages[id] ?? "/images/prazdniks-editorial-space-v1.png";
 const providerImage = (id: string) => id === "berry-balls" ? "/images/prazdniks-editorial-space-v1.png" : "/images/prazdniks-editorial-creative-v1.png";
 
 export function EventMarketplace() {
@@ -74,6 +82,7 @@ function Header({ favorites, menuOpen, onMenu, onHome, onFavorites, onAdd }: { f
 function Home({ query, category, city, filtered, favorites, onQuery, onCategory, onCategoryFilter, onCity, onProvider, onFavorite, onAdd }: { query: string; category: "all" | CategoryId; city: string; filtered: Provider[]; favorites: string[]; onQuery: (v: string) => void; onCategory: (id: CategoryId) => void; onCategoryFilter: (id: "all" | CategoryId) => void; onCity: (v: string) => void; onProvider: (id: string) => void; onFavorite: (id: string) => void; onAdd: () => void }) {
   const featured = categories.filter((item) => featuredIds.includes(item.id));
   const additional = categories.filter((item) => !featuredIds.includes(item.id));
+  const selectedCategory = category === "all" ? undefined : categories.find((item) => item.id === category);
   return <main>
     <section className="border-b border-[#d9d3c8]"><div className="mx-auto grid min-h-[720px] max-w-[1440px] lg:grid-cols-[.96fr_1.04fr]">
       <div className="flex flex-col justify-between px-5 py-12 sm:px-8 sm:py-16 lg:px-12 lg:py-20"><div><p className="eyebrow">Городской гид · Архангельск и область</p><h1 className="font-display mt-9 max-w-3xl text-[48px] leading-[.94] tracking-[-.055em] sm:text-[70px] lg:text-[82px]">Люди, которые создают события</h1><p className="mt-8 max-w-xl text-[17px] leading-7 text-[#665f58]">Проверяем и собираем в одном месте специалистов и компании event-индустрии региона — от ведущих и фотографов до площадок, декора и техники.</p></div><div className="mt-12"><SearchBox query={query} city={city} onQuery={onQuery} onCity={onCity} /><p className="mt-5 max-w-lg text-xs leading-5 text-[#817970]">Ищите по услуге, имени или формату события. Профили ведут на прямые контакты подрядчиков.</p></div></div>
@@ -89,8 +98,9 @@ function Home({ query, category, city, filtered, favorites, onQuery, onCategory,
     <section id="catalog" className="scroll-mt-24 border-y border-[#d9d3c8] bg-[#e9e4dc] py-20 lg:py-28"><div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
       <SectionTitle number="02" eyebrow="Каталог" title="Проверенные профили" text="Публикуем только подтверждённые данные. Если компания ещё не передала фотографии, используем отдельную редакционную обложку и прямо это отмечаем." />
       <div className="scrollbar-none mt-9 flex gap-2 overflow-x-auto border-y border-[#c7c0b5] py-4"><FilterButton active={category === "all"} onClick={() => onCategoryFilter("all")}>Все</FilterButton>{categories.map((item) => <FilterButton key={item.id} active={category === item.id} onClick={() => onCategoryFilter(item.id)}>{item.shortTitle}</FilterButton>)}</div>
+      {selectedCategory && <div className="mt-8 grid gap-8 border border-[#c7c0b5] bg-[#f3f0e9] p-6 sm:p-8 lg:grid-cols-[.7fr_1.3fr]"><div><p className="eyebrow">Что входит в раздел</p><h3 className="font-display mt-4 text-4xl leading-none">{selectedCategory.title}</h3><p className="mt-5 text-sm leading-6 text-[#69625a]">{selectedCategory.description}</p></div><div className="grid content-start gap-px bg-[#d2cbc0] sm:grid-cols-2">{selectedCategory.examples.map((item) => <div key={item} className="bg-[#f3f0e9] px-4 py-4 text-sm">{item}</div>)}</div></div>}
       <div className="mt-10 flex items-end justify-between gap-5"><p className="font-display text-3xl">{filtered.length ? `${filtered.length} ${filtered.length === 1 ? "профиль" : "профиля"}` : "Профилей пока нет"}</p>{(category !== "all" || query) && <button onClick={() => { onCategoryFilter("all"); onQuery(""); }} className="text-link">Сбросить фильтры</button>}</div>
-      {filtered.length ? <div className="mt-8 grid gap-8 lg:grid-cols-2">{filtered.map((provider) => <ProviderCard key={provider.id} provider={provider} favorite={favorites.includes(provider.id)} onOpen={() => onProvider(provider.id)} onFavorite={() => onFavorite(provider.id)} />)}</div> : <div className="mt-8"><EmptyState title="Здесь пока тихо" text="Направление уже предусмотрено. После проверки данных здесь появятся реальные компании и специалисты." onAction={onAdd} action="Добавить профиль" /></div>}
+      {filtered.length ? <div className="mt-8 grid gap-8 lg:grid-cols-2">{filtered.map((provider) => <ProviderCard key={provider.id} provider={provider} favorite={favorites.includes(provider.id)} onOpen={() => onProvider(provider.id)} onFavorite={() => onFavorite(provider.id)} />)}</div> : <div className="mt-8"><EmptyState title="Компании ещё добавляются" text="Направление уже работает: выше можно посмотреть все специальности внутри него. Реальные профили появятся после проверки данных — без выдуманных названий и контактов." onAction={onAdd} action="Добавить профиль" /></div>}
     </div></section>
 
     <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28"><div className="grid bg-[#211f1d] text-[#f3f0e9] lg:grid-cols-[1.2fr_.8fr]">
