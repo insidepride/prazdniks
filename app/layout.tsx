@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Праздникс — конструктор событий",
+  title: "Праздникс — подрядчики для событий в Архангельске",
   description:
-    "Демонстрационный прототип агрегатора услуг для мероприятий в Архангельске.",
+    "Каталог ведущих, фотографов, декораторов, площадок и других подрядчиков для событий в Архангельске и Архангельской области.",
   applicationName: "Праздникс",
   manifest: "/manifest.webmanifest",
   icons: {
