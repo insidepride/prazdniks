@@ -1,60 +1,17 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- editorial art uses fixed local assets and CSS object-fit crops */
+
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import {
-  BadgeCheck,
-  Building2,
-  CakeSlice,
-  Camera,
-  Car,
-  Check,
-  ChevronDown,
-  CircleUserRound,
-  Gift,
-  Heart,
-  Lightbulb,
-  MapPin,
-  Menu,
-  Mic2,
-  Palette,
-  PartyPopper,
-  Search,
-  ShieldCheck,
-  Shirt,
-  Sparkles,
-  Star,
-  Store,
-  TentTree,
-  Users,
-  WandSparkles,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CakeSlice, Camera, Car, ChevronDown, Heart, Lightbulb, MapPin, Menu, Mic2, Palette, PartyPopper, Search, ShieldCheck, Shirt, Sparkles, Store, TentTree, Users, WandSparkles, X, type LucideIcon } from "lucide-react";
 import { categories, cities, providers } from "@/lib/demo-data";
 import type { CategoryId, DirectoryCategory, Provider } from "@/lib/marketplace-types";
 
 type View = { kind: "home" } | { kind: "favorites" } | { kind: "provider"; id: string };
-
-const categoryIcons: Record<CategoryId, LucideIcon> = {
-  planning: Users,
-  "hosts-music": Mic2,
-  shows: PartyPopper,
-  "photo-video": Camera,
-  venues: Building2,
-  food: CakeSlice,
-  decor: Palette,
-  equipment: Lightbulb,
-  rentals: TentTree,
-  transport: Car,
-  beauty: WandSparkles,
-  fashion: Shirt,
-  "print-gifts": Gift,
-  kids: Sparkles,
-  staff: ShieldCheck,
-  weddings: Heart,
-  corporate: Store,
-  other: CircleUserRound,
-};
+const icons: Record<CategoryId, LucideIcon> = { planning: Users, "hosts-music": Mic2, shows: PartyPopper, "photo-video": Camera, venues: Building2, food: CakeSlice, decor: Palette, equipment: Lightbulb, rentals: TentTree, transport: Car, beauty: WandSparkles, fashion: Shirt, "print-gifts": Sparkles, kids: Sparkles, staff: ShieldCheck, weddings: Heart, corporate: Store, other: Users };
+const featuredIds: CategoryId[] = ["hosts-music", "photo-video", "venues", "food", "decor", "shows"];
+const categoryImage = (id: CategoryId) => ["venues", "decor", "food"].includes(id) ? "/images/prazdniks-editorial-space-v1.png" : "/images/prazdniks-editorial-creative-v1.png";
+const providerImage = (id: string) => id === "berry-balls" ? "/images/prazdniks-editorial-space-v1.png" : "/images/prazdniks-editorial-creative-v1.png";
 
 export function EventMarketplace() {
   const [view, setView] = useState<View>({ kind: "home" });
@@ -63,431 +20,119 @@ export function EventMarketplace() {
   const [city, setCity] = useState("Все города");
   const [favorites, setFavorites] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
-    try {
-      return JSON.parse(localStorage.getItem("prazdniks-directory-favorites") ?? "[]");
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(localStorage.getItem("prazdniks-directory-favorites") ?? "[]"); }
+    catch { return []; }
   });
   const [addOpen, setAddOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    localStorage.setItem("prazdniks-directory-favorites", JSON.stringify(favorites));
-  }, [favorites]);
-
+  useEffect(() => { localStorage.setItem("prazdniks-directory-favorites", JSON.stringify(favorites)); }, [favorites]);
   useLayoutEffect(() => {
-    const resetScroll = () => {
-      window.scrollTo(0, 0);
-      document.documentElement.scrollTop = 0;
-      document.body.scrollTop = 0;
-    };
-    resetScroll();
-    const frame = requestAnimationFrame(resetScroll);
-    const timer = window.setTimeout(resetScroll, 160);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
+    const reset = () => window.scrollTo(0, 0);
+    reset();
+    const frame = requestAnimationFrame(reset);
+    const timer = window.setTimeout(reset, 140);
+    const anchorTimer = window.setTimeout(reset, 360);
+    return () => { cancelAnimationFrame(frame); window.clearTimeout(timer); window.clearTimeout(anchorTimer); };
   }, [view]);
 
-  const selectedProvider = view.kind === "provider" ? providers.find((item) => item.id === view.id) : undefined;
-
-  const filteredProviders = useMemo(() => {
+  const selected = view.kind === "provider" ? providers.find((item) => item.id === view.id) : undefined;
+  const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("ru");
-    const matchedCategoryIds = categories
-      .filter((item) => [item.title, item.shortTitle, item.description, ...item.examples].join(" ").toLocaleLowerCase("ru").includes(needle))
-      .map((item) => item.id);
-
+    const categoryMatches = categories.filter((item) => [item.title, item.shortTitle, item.description, ...item.examples].join(" ").toLocaleLowerCase("ru").includes(needle)).map((item) => item.id);
     return providers.filter((provider) => {
-      const matchesCategory = category === "all" || provider.categoryIds.includes(category);
-      const matchesCity = city === "Все города" || provider.city === city || provider.coverage.includes(city);
-      const haystack = [provider.name, provider.description, provider.city, provider.coverage, ...provider.specialties, ...provider.services]
-        .join(" ")
-        .toLocaleLowerCase("ru");
-      const matchesQuery = !needle || haystack.includes(needle) || provider.categoryIds.some((id) => matchedCategoryIds.includes(id));
-      return matchesCategory && matchesCity && matchesQuery;
+      const haystack = [provider.name, provider.description, provider.city, provider.coverage, ...provider.specialties, ...provider.services].join(" ").toLocaleLowerCase("ru");
+      return (category === "all" || provider.categoryIds.includes(category)) && (city === "Все города" || provider.city === city || provider.coverage.includes(city)) && (!needle || haystack.includes(needle) || provider.categoryIds.some((id) => categoryMatches.includes(id)));
     });
   }, [category, city, query]);
 
-  const visibleCategories = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase("ru");
-    if (!needle) return categories;
-    return categories.filter((item) => [item.title, item.shortTitle, item.description, ...item.examples].join(" ").toLocaleLowerCase("ru").includes(needle));
-  }, [query]);
+  const navigate = (next: View) => { setView(next); setMenuOpen(false); };
+  const selectCategory = (id: CategoryId) => { setCategory(id); setView({ kind: "home" }); window.setTimeout(() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" }), 30); };
+  const toggleFavorite = (id: string) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
 
-  function navigate(next: View) {
-    setView(next);
-    setMenuOpen(false);
-    requestAnimationFrame(() => window.scrollTo(0, 0));
-  }
+  return <div className="min-h-screen bg-[#f3f0e9] text-[#1d1b19]">
+    <Header favorites={favorites.length} menuOpen={menuOpen} onMenu={() => setMenuOpen((v) => !v)} onHome={() => navigate({ kind: "home" })} onFavorites={() => navigate({ kind: "favorites" })} onAdd={() => setAddOpen(true)} />
+    {view.kind === "home" && <Home query={query} category={category} city={city} filtered={filtered} favorites={favorites} onQuery={setQuery} onCategory={selectCategory} onCategoryFilter={setCategory} onCity={setCity} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onAdd={() => setAddOpen(true)} />}
+    {view.kind === "favorites" && <Favorites items={providers.filter((provider) => favorites.includes(provider.id))} favorites={favorites} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onCatalog={() => navigate({ kind: "home" })} />}
+    {view.kind === "provider" && selected && <ProviderPage provider={selected} favorite={favorites.includes(selected.id)} onBack={() => navigate({ kind: "home" })} onFavorite={() => toggleFavorite(selected.id)} onCategory={selectCategory} />}
+    <Footer onAdd={() => setAddOpen(true)} onHome={() => navigate({ kind: "home" })} />
+    {addOpen && <AddCompanyModal onClose={() => setAddOpen(false)} />}
+  </div>;
+}
 
-  function selectCategory(id: CategoryId) {
-    setCategory(id);
-    setView({ kind: "home" });
-    requestAnimationFrame(() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }
-
-  function toggleFavorite(id: string) {
-    setFavorites((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
-  }
-
-  return (
-    <div className="min-h-screen bg-[#fff9f3] text-[#2e211d]">
-      <Header
-        favoritesCount={favorites.length}
-        menuOpen={menuOpen}
-        onMenu={() => setMenuOpen((value) => !value)}
-        onHome={() => navigate({ kind: "home" })}
-        onFavorites={() => navigate({ kind: "favorites" })}
-        onAdd={() => setAddOpen(true)}
-      />
-
-      {view.kind === "home" && (
-        <Home
-          query={query}
-          category={category}
-          city={city}
-          visibleCategories={visibleCategories}
-          filteredProviders={filteredProviders}
-          favorites={favorites}
-          onQuery={setQuery}
-          onCategory={selectCategory}
-          onCategoryFilter={setCategory}
-          onCity={setCity}
-          onProvider={(id) => navigate({ kind: "provider", id })}
-          onFavorite={toggleFavorite}
-          onAdd={() => setAddOpen(true)}
-        />
-      )}
-
-      {view.kind === "favorites" && (
-        <Favorites
-          items={providers.filter((provider) => favorites.includes(provider.id))}
-          favorites={favorites}
-          onProvider={(id) => navigate({ kind: "provider", id })}
-          onFavorite={toggleFavorite}
-          onCatalog={() => navigate({ kind: "home" })}
-        />
-      )}
-
-      {view.kind === "provider" && selectedProvider && (
-        <ProviderPage
-          provider={selectedProvider}
-          favorite={favorites.includes(selectedProvider.id)}
-          onBack={() => navigate({ kind: "home" })}
-          onFavorite={() => toggleFavorite(selectedProvider.id)}
-          onCategory={selectCategory}
-        />
-      )}
-
-      <Footer onAdd={() => setAddOpen(true)} onHome={() => navigate({ kind: "home" })} />
-      {addOpen && <AddCompanyModal onClose={() => setAddOpen(false)} />}
+function Header({ favorites, menuOpen, onMenu, onHome, onFavorites, onAdd }: { favorites: number; menuOpen: boolean; onMenu: () => void; onHome: () => void; onFavorites: () => void; onAdd: () => void }) {
+  return <header className="sticky top-0 z-40 border-b border-[#d9d3c8] bg-[#f3f0e9]/95 backdrop-blur-xl">
+    <div className="mx-auto flex h-17 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
+      <button onClick={onHome} className="flex items-baseline gap-3" aria-label="На главную"><span className="font-display text-[27px] leading-none tracking-[-.04em]">Праздникс</span><span className="hidden text-[10px] font-semibold uppercase tracking-[.19em] text-[#766f67] sm:inline">Архангельск · область</span></button>
+      <nav className="hidden items-center gap-8 md:flex"><button onClick={onHome} className="nav-link">Каталог</button><button onClick={onFavorites} className="nav-link">Избранное{favorites ? ` · ${favorites}` : ""}</button><button onClick={onAdd} className="primary-button">Добавить профиль</button></nav>
+      <button onClick={onMenu} className="grid size-11 place-items-center border border-[#cfc8bc] md:hidden" aria-label="Открыть меню">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
     </div>
-  );
+    {menuOpen && <div className="border-t border-[#d9d3c8] bg-[#f3f0e9] p-4 md:hidden"><button onClick={onHome} className="mobile-nav-link">Каталог</button><button onClick={onFavorites} className="mobile-nav-link">Избранное · {favorites}</button><button onClick={onAdd} className="primary-button mt-3 w-full">Добавить профиль</button></div>}
+  </header>;
 }
 
-function Header({
-  favoritesCount,
-  menuOpen,
-  onMenu,
-  onHome,
-  onFavorites,
-  onAdd,
-}: {
-  favoritesCount: number;
-  menuOpen: boolean;
-  onMenu: () => void;
-  onHome: () => void;
-  onFavorites: () => void;
-  onAdd: () => void;
-}) {
-  return (
-    <header className="sticky top-0 z-40 border-b border-orange-100/80 bg-[#fff9f3]/92 backdrop-blur-xl">
-      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <button onClick={onHome} className="flex items-center gap-3" aria-label="На главную">
-          <span className="grid size-10 place-items-center rounded-2xl bg-[#a74634] text-white shadow-lg shadow-orange-200/70"><PartyPopper size={20} /></span>
-          <span className="text-left"><span className="block text-lg font-black tracking-tight">Праздникс</span><span className="block text-[11px] font-bold text-stone-500">подрядчики Архангельска</span></span>
-        </button>
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Основная навигация">
-          <button onClick={onHome} className="rounded-xl px-4 py-2 text-sm font-bold text-stone-700 hover:bg-orange-50">Каталог</button>
-          <button onClick={onFavorites} className="relative rounded-xl px-4 py-2 text-sm font-bold text-stone-700 hover:bg-orange-50">Избранное{favoritesCount > 0 && <span className="ml-2 rounded-full bg-[#a74634] px-2 py-0.5 text-xs text-white">{favoritesCount}</span>}</button>
-          <button onClick={onAdd} className="primary-button ml-2">Добавить компанию</button>
-        </nav>
-        <button onClick={onMenu} className="grid size-11 place-items-center rounded-2xl border border-orange-100 bg-white md:hidden" aria-label="Открыть меню">{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
-      </div>
-      {menuOpen && (
-        <div className="border-t border-orange-100 bg-white p-3 md:hidden">
-          <div className="mx-auto grid max-w-7xl gap-2">
-            <button onClick={onHome} className="mobile-nav-link">Каталог подрядчиков</button>
-            <button onClick={onFavorites} className="mobile-nav-link">Избранное · {favoritesCount}</button>
-            <button onClick={onAdd} className="primary-button w-full">Добавить компанию</button>
-          </div>
-        </div>
-      )}
-    </header>
-  );
+function Home({ query, category, city, filtered, favorites, onQuery, onCategory, onCategoryFilter, onCity, onProvider, onFavorite, onAdd }: { query: string; category: "all" | CategoryId; city: string; filtered: Provider[]; favorites: string[]; onQuery: (v: string) => void; onCategory: (id: CategoryId) => void; onCategoryFilter: (id: "all" | CategoryId) => void; onCity: (v: string) => void; onProvider: (id: string) => void; onFavorite: (id: string) => void; onAdd: () => void }) {
+  const featured = categories.filter((item) => featuredIds.includes(item.id));
+  const additional = categories.filter((item) => !featuredIds.includes(item.id));
+  return <main>
+    <section className="border-b border-[#d9d3c8]"><div className="mx-auto grid min-h-[720px] max-w-[1440px] lg:grid-cols-[.96fr_1.04fr]">
+      <div className="flex flex-col justify-between px-5 py-12 sm:px-8 sm:py-16 lg:px-12 lg:py-20"><div><p className="eyebrow">Городской гид · Архангельск и область</p><h1 className="font-display mt-9 max-w-3xl text-[48px] leading-[.94] tracking-[-.055em] sm:text-[70px] lg:text-[82px]">Люди, которые создают события</h1><p className="mt-8 max-w-xl text-[17px] leading-7 text-[#665f58]">Проверяем и собираем в одном месте специалистов и компании event-индустрии региона — от ведущих и фотографов до площадок, декора и техники.</p></div><div className="mt-12"><SearchBox query={query} city={city} onQuery={onQuery} onCity={onCity} /><p className="mt-5 max-w-lg text-xs leading-5 text-[#817970]">Ищите по услуге, имени или формату события. Профили ведут на прямые контакты подрядчиков.</p></div></div>
+      <div className="relative min-h-[430px] overflow-hidden border-t border-[#d9d3c8] lg:min-h-full lg:border-l lg:border-t-0"><img src="/images/prazdniks-editorial-hero-v1.png" alt="Редакционная композиция Праздникс" className="absolute inset-0 size-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent" /><div className="absolute bottom-5 left-5 right-5 flex items-end justify-between border-t border-white/55 pt-3 text-white sm:bottom-8 sm:left-8 sm:right-8"><span className="text-[10px] font-semibold uppercase tracking-[.18em]">Северный editorial</span><span className="font-display text-2xl italic">01</span></div></div>
+    </div></section>
+
+    <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28" id="directions">
+      <SectionTitle number="01" eyebrow="Направления" title="Найдите нужную команду" text="Ключевые направления — крупно. Остальные услуги собраны ниже, чтобы каталог оставался лёгким и понятным." />
+      <div className="mt-12 grid gap-px overflow-hidden border border-[#d1cbc0] bg-[#d1cbc0] md:grid-cols-2 lg:grid-cols-12">{featured.map((item, index) => <EditorialCategoryCard key={item.id} item={item} index={index} count={providers.filter((p) => p.categoryIds.includes(item.id)).length} onClick={() => onCategory(item.id)} />)}</div>
+      <div className="mt-12 border-t border-[#bdb6ab]">{additional.map((item, index) => <CompactCategoryRow key={item.id} item={item} index={index + 7} count={providers.filter((p) => p.categoryIds.includes(item.id)).length} onClick={() => onCategory(item.id)} />)}</div>
+    </section>
+
+    <section id="catalog" className="scroll-mt-24 border-y border-[#d9d3c8] bg-[#e9e4dc] py-20 lg:py-28"><div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+      <SectionTitle number="02" eyebrow="Каталог" title="Проверенные профили" text="Публикуем только подтверждённые данные. Если компания ещё не передала фотографии, используем отдельную редакционную обложку и прямо это отмечаем." />
+      <div className="scrollbar-none mt-9 flex gap-2 overflow-x-auto border-y border-[#c7c0b5] py-4"><FilterButton active={category === "all"} onClick={() => onCategoryFilter("all")}>Все</FilterButton>{categories.map((item) => <FilterButton key={item.id} active={category === item.id} onClick={() => onCategoryFilter(item.id)}>{item.shortTitle}</FilterButton>)}</div>
+      <div className="mt-10 flex items-end justify-between gap-5"><p className="font-display text-3xl">{filtered.length ? `${filtered.length} ${filtered.length === 1 ? "профиль" : "профиля"}` : "Профилей пока нет"}</p>{(category !== "all" || query) && <button onClick={() => { onCategoryFilter("all"); onQuery(""); }} className="text-link">Сбросить фильтры</button>}</div>
+      {filtered.length ? <div className="mt-8 grid gap-8 lg:grid-cols-2">{filtered.map((provider) => <ProviderCard key={provider.id} provider={provider} favorite={favorites.includes(provider.id)} onOpen={() => onProvider(provider.id)} onFavorite={() => onFavorite(provider.id)} />)}</div> : <div className="mt-8"><EmptyState title="Здесь пока тихо" text="Направление уже предусмотрено. После проверки данных здесь появятся реальные компании и специалисты." onAction={onAdd} action="Добавить профиль" /></div>}
+    </div></section>
+
+    <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28"><div className="grid bg-[#211f1d] text-[#f3f0e9] lg:grid-cols-[1.2fr_.8fr]">
+      <div className="p-8 sm:p-12 lg:p-16"><p className="eyebrow !text-[#c99c78]">Для подрядчиков</p><h2 className="font-display mt-6 max-w-3xl text-4xl leading-[1.02] tracking-[-.04em] sm:text-6xl">Станьте частью городского event-гида</h2><p className="mt-7 max-w-2xl text-base leading-7 text-[#c8c0b6]">На старте размещение бесплатно. Мы проверим информацию и соберём аккуратный профиль с услугами, географией и прямыми контактами.</p><button onClick={onAdd} className="light-button mt-9">Добавить профиль <ArrowRight size={17} /></button></div>
+      <div className="border-t border-white/15 bg-[#542432] p-8 sm:p-12 lg:border-l lg:border-t-0 lg:p-14"><p className="text-[10px] font-bold uppercase tracking-[.2em] text-[#dec3ae]">Прозрачное продвижение</p><p className="font-display mt-8 text-3xl leading-tight">Платные позиции появятся позже и всегда будут отмечены.</p><p className="mt-6 text-sm leading-6 text-[#decfd0]">Органическая выдача продолжит учитывать соответствие запросу, полноту профиля, актуальность и отзывы — а не только оплату.</p></div>
+    </div></section>
+  </main>;
 }
 
-function Home({
-  query,
-  category,
-  city,
-  visibleCategories,
-  filteredProviders,
-  favorites,
-  onQuery,
-  onCategory,
-  onCategoryFilter,
-  onCity,
-  onProvider,
-  onFavorite,
-  onAdd,
-}: {
-  query: string;
-  category: "all" | CategoryId;
-  city: string;
-  visibleCategories: DirectoryCategory[];
-  filteredProviders: Provider[];
-  favorites: string[];
-  onQuery: (value: string) => void;
-  onCategory: (id: CategoryId) => void;
-  onCategoryFilter: (id: "all" | CategoryId) => void;
-  onCity: (value: string) => void;
-  onProvider: (id: string) => void;
-  onFavorite: (id: string) => void;
-  onAdd: () => void;
-}) {
-  return (
-    <main>
-      <section className="relative overflow-hidden border-b border-orange-100 bg-[#fff4ea]">
-        <div className="hero-orb hero-orb-one" />
-        <div className="hero-orb hero-orb-two" />
-        <div className="relative mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:px-8 lg:py-24">
-          <div>
-            <span className="eyebrow"><MapPin size={14} className="mr-2" />Архангельск и область</span>
-            <h1 className="mt-5 max-w-3xl text-4xl font-black leading-[1.04] tracking-[-.04em] sm:text-6xl">Все, кто нужен<br /><span className="text-gradient">для вашего события</span></h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-stone-600">Площадки, ведущие, фотографы, декораторы, кондитеры и десятки других направлений — в одном понятном каталоге.</p>
-            <div className="mt-8 rounded-[26px] border border-white bg-white p-2 shadow-[0_20px_70px_rgba(115,59,35,.12)] sm:flex">
-              <label className="relative flex min-h-14 flex-1 items-center">
-                <Search className="absolute left-4 text-orange-700" size={21} />
-                <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Кого ищете? Например, фотографа" className="h-14 w-full rounded-2xl bg-transparent pl-12 pr-4 text-base font-semibold outline-none placeholder:text-stone-400" />
-              </label>
-              <div className="relative border-t border-orange-100 sm:w-52 sm:border-l sm:border-t-0">
-                <select value={city} onChange={(event) => onCity(event.target.value)} className="h-14 w-full appearance-none rounded-2xl bg-transparent px-4 pr-10 text-sm font-bold outline-none">
-                  {cities.map((item) => <option key={item}>{item}</option>)}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-stone-500" size={18} />
-              </div>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-3 text-sm font-bold text-stone-600">
-              <span className="summary-pill"><Check size={15} className="text-emerald-700" />18 направлений</span>
-              <span className="summary-pill"><Check size={15} className="text-emerald-700" />только реальные контакты</span>
-              <span className="summary-pill"><Check size={15} className="text-emerald-700" />бесплатно для посетителей</span>
-            </div>
-          </div>
-          <div className="relative min-h-[360px] overflow-hidden rounded-[36px] border border-white/80 bg-white shadow-[0_30px_90px_rgba(115,59,35,.16)] sm:min-h-[480px]">
-            <div className="absolute inset-0 bg-[url('/images/prazdniks-hero-warm-v2.png')] bg-cover bg-center" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#371c16]/65 via-transparent to-transparent" />
-            <div className="absolute inset-x-5 bottom-5 rounded-[24px] border border-white/25 bg-white/90 p-5 backdrop-blur-xl">
-              <p className="text-xs font-black uppercase tracking-[.15em] text-orange-700">Каталог растёт вместе с городом</p>
-              <p className="mt-2 text-xl font-black">Знаете хорошего подрядчика?</p>
-              <button onClick={onAdd} className="mt-4 text-sm font-black text-[#963b2b] underline decoration-orange-200 underline-offset-4">Предложить компанию</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8" id="directions">
-        <SectionTitle eyebrow="Все направления" title="С чего начинается ваш праздник" text="Выберите задачу — внутри будут компании и специалисты, которые её решают." />
-        {visibleCategories.length > 0 ? (
-          <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleCategories.map((item) => <CategoryCard key={item.id} item={item} count={providers.filter((provider) => provider.categoryIds.includes(item.id)).length} onClick={() => onCategory(item.id)} />)}
-          </div>
-        ) : (
-          <EmptyState title="Такого направления пока нет" text="Попробуйте другое слово или предложите новую категорию через форму добавления компании." onAction={onAdd} action="Предложить направление" />
-        )}
-      </section>
-
-      <section id="catalog" className="scroll-mt-24 border-y border-orange-100 bg-white/70 py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionTitle eyebrow="Каталог" title="Подрядчики и компании" text="Сейчас показываем только тех, чьи данные уже подтверждены в проекте. Каталог будет пополняться." />
-          <div className="scrollbar-none mt-7 flex gap-2 overflow-x-auto pb-2">
-            <FilterButton active={category === "all"} onClick={() => onCategoryFilter("all")}>Все</FilterButton>
-            {categories.map((item) => <FilterButton key={item.id} active={category === item.id} onClick={() => onCategoryFilter(item.id)}>{item.shortTitle}</FilterButton>)}
-          </div>
-          <div className="mt-8 flex items-center justify-between gap-4">
-            <p className="text-sm font-bold text-stone-500">Найдено: <span className="text-stone-900">{filteredProviders.length}</span></p>
-            {(category !== "all" || query) && <button onClick={() => { onCategoryFilter("all"); onQuery(""); }} className="text-sm font-black text-orange-800 underline underline-offset-4">Сбросить фильтры</button>}
-          </div>
-          {filteredProviders.length > 0 ? (
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              {filteredProviders.map((provider) => <ProviderCard key={provider.id} provider={provider} favorite={favorites.includes(provider.id)} onOpen={() => onProvider(provider.id)} onFavorite={() => onFavorite(provider.id)} />)}
-            </div>
-          ) : (
-            <div className="mt-6"><EmptyState title="Пока нет подтверждённых профилей" text="Направление уже предусмотрено в каталоге. Мы добавим компании после проверки данных, а подрядчик может подать заявку бесплатно." onAction={onAdd} action="Добавить компанию" /></div>
-          )}
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid overflow-hidden rounded-[36px] bg-[#3a211b] text-white lg:grid-cols-[1fr_.85fr]">
-          <div className="p-7 sm:p-11">
-            <span className="eyebrow !text-orange-200">Для подрядчиков</span>
-            <h2 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">Размещение на старте — бесплатно</h2>
-            <p className="mt-5 max-w-2xl text-base leading-7 text-orange-50/75">Расскажите о компании, услугах и географии работы. Мы проверим информацию и подготовим понятный профиль для каталога.</p>
-            <button onClick={onAdd} className="mt-7 inline-flex min-h-12 items-center justify-center rounded-2xl bg-white px-6 py-3 text-sm font-black text-[#3a211b]">Подать заявку</button>
-          </div>
-          <div className="border-t border-white/10 bg-[#4b2a22] p-7 sm:p-11 lg:border-l lg:border-t-0">
-            <p className="text-sm font-black uppercase tracking-[.12em] text-orange-200">Как будет работать продвижение</p>
-            <p className="mt-4 text-lg font-bold leading-7">Позже появятся платные места выше в выдаче. Они всегда будут помечены словом «Продвижение».</p>
-            <p className="mt-4 text-sm leading-6 text-orange-50/65">Обычные профили останутся в каталоге: поиск продолжит учитывать соответствие запросу, полноту данных и отзывы.</p>
-          </div>
-        </div>
-      </section>
-    </main>
-  );
+function SearchBox({ query, city, onQuery, onCity }: { query: string; city: string; onQuery: (v: string) => void; onCity: (v: string) => void }) {
+  return <div className="border-y border-[#9f978b] py-2 sm:flex"><label className="relative flex min-h-16 flex-1 items-center"><Search className="absolute left-1 text-[#542432]" size={21} strokeWidth={1.6} /><input value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Ведущий, фотограф, площадка…" className="h-16 w-full bg-transparent pl-10 pr-4 text-base outline-none placeholder:text-[#8e867c]" /></label><div className="relative border-t border-[#c9c2b8] sm:w-56 sm:border-l sm:border-t-0"><select value={city} onChange={(e) => onCity(e.target.value)} className="h-16 w-full appearance-none bg-transparent px-5 pr-10 text-sm font-semibold outline-none">{cities.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2" size={17} /></div></div>;
 }
 
-function CategoryCard({ item, count, onClick }: { item: DirectoryCategory; count: number; onClick: () => void }) {
-  const Icon = categoryIcons[item.id];
-  return (
-    <button onClick={onClick} className={`group min-h-64 rounded-[28px] border border-orange-100 bg-gradient-to-br ${item.tone} p-6 text-left shadow-[0_14px_45px_rgba(100,50,25,.07)] transition hover:-translate-y-1 hover:shadow-xl`}>
-      <span className="grid size-12 place-items-center rounded-2xl bg-white/80 text-[#a74634] shadow-sm"><Icon size={23} /></span>
-      <h3 className="mt-7 text-xl font-black tracking-tight">{item.title}</h3>
-      <p className="mt-3 text-sm leading-6 text-stone-600">{item.description}</p>
-      <div className="mt-5 flex flex-wrap gap-2">{item.examples.slice(0, 3).map((example) => <span key={example} className="rounded-full bg-white/70 px-3 py-1.5 text-xs font-bold text-stone-600">{example}</span>)}</div>
-      <p className="mt-5 text-xs font-black uppercase tracking-[.12em] text-orange-800">{count > 0 ? `${count} ${count === 1 ? "профиль" : "профиля"}` : "набираем подрядчиков"}</p>
-    </button>
-  );
+function EditorialCategoryCard({ item, index, count, onClick }: { item: DirectoryCategory; index: number; count: number; onClick: () => void }) {
+  const Icon = icons[item.id]; const large = index === 0 || index === 3;
+  return <button onClick={onClick} className={`group relative min-h-[390px] overflow-hidden bg-[#1f1d1b] text-left text-white ${large ? "lg:col-span-7" : "lg:col-span-5"}`}><img src={categoryImage(item.id)} alt="" className="absolute inset-0 size-full object-cover opacity-65 transition duration-700 group-hover:scale-[1.025] group-hover:opacity-78" /><div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/20" /><div className="relative flex h-full min-h-[390px] flex-col justify-between p-7 sm:p-9"><div className="flex items-start justify-between"><span className="text-[11px] font-semibold tracking-[.18em]">0{index + 1}</span><Icon size={24} strokeWidth={1.25} /></div><div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-white/65">{count ? `${count} проф.` : "Раздел каталога"}</p><h3 className="font-display mt-4 max-w-xl text-4xl leading-[1.02] tracking-[-.035em] sm:text-5xl">{item.shortTitle}</h3><p className="mt-4 max-w-xl text-sm leading-6 text-white/72">{item.description}</p></div></div></button>;
+}
+
+function CompactCategoryRow({ item, index, count, onClick }: { item: DirectoryCategory; index: number; count: number; onClick: () => void }) {
+  const Icon = icons[item.id];
+  return <button onClick={onClick} className="group grid w-full grid-cols-[36px_1fr_auto] items-center gap-4 border-b border-[#bdb6ab] py-5 text-left sm:grid-cols-[64px_1fr_180px_auto]"><span className="text-xs text-[#8b8379]">{String(index).padStart(2, "0")}</span><span className="font-display text-2xl tracking-[-.02em] sm:text-3xl">{item.shortTitle}</span><span className="hidden text-sm text-[#756d65] sm:block">{item.examples.slice(0, 2).join(" · ")}</span><span className="flex items-center gap-4"><span className="hidden text-[10px] uppercase tracking-[.15em] text-[#8b8379] md:block">{count ? `${count} проф.` : "скоро"}</span><Icon className="transition group-hover:translate-x-1" size={19} strokeWidth={1.3} /></span></button>;
 }
 
 function ProviderCard({ provider, favorite, onOpen, onFavorite }: { provider: Provider; favorite: boolean; onOpen: () => void; onFavorite: () => void }) {
-  return (
-    <article className="service-card grid min-h-[330px] sm:grid-cols-[220px_1fr]">
-      <button onClick={onOpen} className="relative min-h-56 bg-cover bg-center sm:min-h-full" style={{ backgroundImage: `url('${provider.cover}')` }} aria-label={`Открыть профиль ${provider.name}`}>
-        <span className="absolute left-4 top-4 rounded-full bg-white/92 px-3 py-1.5 text-xs font-black text-[#8d3729] shadow-sm">Партнёр проекта</span>
-      </button>
-      <div className="flex flex-col p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div><p className="text-xs font-black uppercase tracking-[.12em] text-orange-700">{provider.specialties[0]}</p><h3 className="mt-2 text-2xl font-black tracking-tight">{provider.name}</h3></div>
-          <button onClick={onFavorite} className={`grid size-11 shrink-0 place-items-center rounded-2xl border ${favorite ? "border-rose-200 bg-rose-50 text-rose-600" : "border-stone-200 bg-white text-stone-500"}`} aria-label={favorite ? "Убрать из избранного" : "Добавить в избранное"}><Heart size={20} fill={favorite ? "currentColor" : "none"} /></button>
-        </div>
-        <p className="mt-4 line-clamp-3 text-sm leading-6 text-stone-600">{provider.description}</p>
-        <div className="mt-4 flex flex-wrap gap-2">{provider.specialties.slice(0, 3).map((item) => <span key={item} className="detail-chip text-xs font-bold text-stone-600">{item}</span>)}</div>
-        <div className="mt-auto flex flex-wrap items-end justify-between gap-4 pt-6">
-          <div><p className="flex items-center gap-1 text-xs font-bold text-stone-500"><MapPin size={14} />{provider.coverage}</p><p className="mt-2 text-sm font-black text-stone-900">{provider.priceLabel}</p></div>
-          <button onClick={onOpen} className="secondary-button">Открыть профиль</button>
-        </div>
-      </div>
-    </article>
-  );
+  return <article className="provider-card"><div className="relative min-h-[300px] overflow-hidden bg-[#2b2825] sm:min-h-[380px]"><button onClick={onOpen} className="absolute inset-0" aria-label={`Открыть профиль ${provider.name}`}><img src={providerImage(provider.id)} alt="" className="size-full object-cover transition duration-700 hover:scale-[1.02]" /><span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-5 pb-5 pt-20 text-left text-[10px] font-semibold uppercase tracking-[.15em] text-white/75">Редакционная обложка · фотографии профиля готовятся</span></button><button onClick={onFavorite} className={`absolute right-4 top-4 grid size-11 place-items-center border backdrop-blur ${favorite ? "border-[#542432] bg-[#542432] text-white" : "border-white/55 bg-white/80 text-[#211f1d]"}`} aria-label="Избранное"><Heart size={19} fill={favorite ? "currentColor" : "none"} strokeWidth={1.5} /></button></div><div className="border-x border-b border-[#c9c2b8] bg-[#f3f0e9] p-6 sm:p-8"><div className="flex items-start justify-between gap-5"><div><p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#7b3748]">{provider.specialties[0]}</p><h3 className="font-display mt-3 text-3xl leading-none tracking-[-.03em] sm:text-4xl">{provider.name}</h3></div>{provider.verified && <span className="mt-1 flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[.13em] text-[#4c5d50]"><BadgeCheck size={17} /> Проверено</span>}</div><p className="mt-6 line-clamp-3 text-sm leading-6 text-[#665f58]">{provider.description}</p><div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 border-y border-[#d5cec3] py-4 text-xs text-[#625b54]"><span className="flex items-center gap-2"><MapPin size={14} />{provider.coverage}</span><span>{provider.priceLabel}</span></div><button onClick={onOpen} className="mt-6 flex items-center gap-3 text-sm font-semibold uppercase tracking-[.11em] text-[#542432]">Смотреть профиль <ArrowRight size={16} /></button></div></article>;
 }
 
 function ProviderPage({ provider, favorite, onBack, onFavorite, onCategory }: { provider: Provider; favorite: boolean; onBack: () => void; onFavorite: () => void; onCategory: (id: CategoryId) => void }) {
-  return (
-    <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <button onClick={onBack} className="text-sm font-black text-orange-800 underline decoration-orange-200 underline-offset-4">Вернуться в каталог</button>
-      <div className="mt-7 overflow-hidden rounded-[36px] border border-orange-100 bg-white shadow-[0_25px_80px_rgba(100,50,25,.10)]">
-        <div className="relative min-h-[300px] bg-cover bg-center sm:min-h-[430px]" style={{ backgroundImage: `url('${provider.cover}')` }}>
-          <div className="absolute inset-0 bg-gradient-to-t from-[#2f1712]/75 via-transparent to-transparent" />
-          <div className="absolute inset-x-6 bottom-6 text-white sm:inset-x-10 sm:bottom-9">
-            <div className="flex flex-wrap gap-2"><span className="rounded-full bg-white/90 px-3 py-1.5 text-xs font-black text-[#8d3729]">Партнёр проекта</span>{provider.verified && <span className="flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-black"><BadgeCheck size={14} />данные подтверждены</span>}</div>
-            <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">{provider.name}</h1>
-            <p className="mt-3 flex items-center gap-2 text-sm font-bold text-white/80"><MapPin size={17} />{provider.coverage}</p>
-          </div>
-        </div>
-        <div className="grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_340px]">
-          <div>
-            <p className="text-lg leading-8 text-stone-700">{provider.description}</p>
-            <h2 className="mt-9 text-2xl font-black">Что можно заказать</h2>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">{provider.services.map((service) => <div key={service} className="flex items-center gap-3 rounded-2xl bg-orange-50 p-4 text-sm font-bold"><span className="grid size-8 shrink-0 place-items-center rounded-xl bg-white text-orange-700"><Check size={16} /></span>{service}</div>)}</div>
-            <h2 className="mt-9 text-2xl font-black">Направления</h2>
-            <div className="mt-4 flex flex-wrap gap-2">{provider.categoryIds.map((id) => { const item = categories.find((category) => category.id === id); return item ? <button key={id} onClick={() => onCategory(id)} className="rounded-full border border-orange-200 bg-white px-4 py-2 text-sm font-bold text-orange-800">{item.title}</button> : null; })}</div>
-            <div className="mt-9 rounded-[24px] border border-orange-100 bg-[#fff9f3] p-5"><p className="flex items-center gap-2 text-sm font-black"><Star size={17} className="text-orange-600" />Отзывов в каталоге пока нет</p><p className="mt-2 text-sm leading-6 text-stone-600">Мы не переносим и не придумываем оценки. Отзывы появятся после подключения проверяемой системы публикации.</p></div>
-          </div>
-          <aside className="h-fit rounded-[28px] border border-orange-100 bg-[#fff8f1] p-6 lg:sticky lg:top-24">
-            <p className="text-xs font-black uppercase tracking-[.12em] text-orange-700">Ориентир</p>
-            <p className="mt-2 text-xl font-black">{provider.priceLabel}</p>
-            <p className="mt-3 text-sm leading-6 text-stone-600">Напишите подрядчику и уточните дату, состав услуги и итоговую стоимость.</p>
-            <div className="mt-6 grid gap-3">{provider.contacts.map((contact) => <a key={contact.url} href={contact.url} target="_blank" rel="noreferrer" className="primary-button w-full">{contact.label}</a>)}</div>
-            <button onClick={onFavorite} className="secondary-button mt-3 w-full"><Heart size={18} fill={favorite ? "currentColor" : "none"} />{favorite ? "В избранном" : "Сохранить"}</button>
-            <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-stone-500"><ShieldCheck size={15} className="mt-0.5 shrink-0" />{provider.updatedLabel}. «Праздникс» не принимает оплату и не является стороной договора.</p>
-          </aside>
-        </div>
-      </div>
-    </main>
-  );
+  return <main className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 lg:px-12 lg:py-14"><button onClick={onBack} className="text-link flex items-center gap-2"><ArrowLeft size={16} /> К каталогу</button><section className="mt-8 grid border border-[#c9c2b8] lg:grid-cols-[1.05fr_.95fr]"><div className="relative min-h-[430px] overflow-hidden lg:min-h-[690px]"><img src={providerImage(provider.id)} alt="" className="absolute inset-0 size-full object-cover" /><p className="absolute inset-x-5 bottom-5 border-t border-white/55 pt-3 text-[10px] font-semibold uppercase tracking-[.16em] text-white">Редакционная обложка · портфолио ожидается</p></div><div className="flex flex-col justify-between bg-[#f3f0e9] p-7 sm:p-11 lg:p-14"><div><div className="flex items-center justify-between gap-4"><p className="eyebrow">Профиль подрядчика</p><button onClick={onFavorite} className={`grid size-11 place-items-center border ${favorite ? "border-[#542432] bg-[#542432] text-white" : "border-[#bdb6ab]"}`}><Heart size={19} fill={favorite ? "currentColor" : "none"} /></button></div><h1 className="font-display mt-8 text-5xl leading-[.95] tracking-[-.045em] sm:text-7xl">{provider.name}</h1><div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-xs text-[#665f58]"><span className="flex items-center gap-2"><MapPin size={15} />{provider.coverage}</span>{provider.verified && <span className="flex items-center gap-2 text-[#4c5d50]"><BadgeCheck size={16} /> Данные проверены</span>}</div><p className="mt-10 max-w-2xl text-base leading-8 text-[#5f5851]">{provider.description}</p><div className="mt-9 flex flex-wrap gap-2">{provider.specialties.map((item) => <span key={item} className="tag">{item}</span>)}</div></div><div className="mt-12 border-t border-[#c9c2b8] pt-8"><p className="text-xs text-[#746d65]">{provider.priceLabel}</p>{provider.contacts.map((contact) => <a key={contact.url} href={contact.url} target="_blank" rel="noreferrer" className="primary-button mt-5 w-full sm:w-auto">Связаться с подрядчиком <ArrowRight size={16} /></a>)}<p className="mt-5 text-xs leading-5 text-[#817970]">Вы перейдёте на страницу подрядчика. Условия и расчёты обсуждаются напрямую.</p></div></div></section><section className="grid gap-12 py-16 lg:grid-cols-[.7fr_1.3fr] lg:py-24"><div><p className="eyebrow">Услуги</p><h2 className="font-display mt-4 text-4xl">Что можно заказать</h2></div><div className="border-t border-[#bdb6ab]">{provider.services.map((service, i) => <div key={service} className="flex items-center gap-5 border-b border-[#bdb6ab] py-5"><span className="text-xs text-[#8a8278]">{String(i + 1).padStart(2, "0")}</span><span className="text-lg">{service}</span></div>)}</div></section><section className="border-t border-[#bdb6ab] py-12"><p className="eyebrow">В каталоге</p><div className="mt-5 flex flex-wrap gap-3">{provider.categoryIds.map((id) => <button key={id} onClick={() => onCategory(id)} className="outline-button">{categories.find((item) => item.id === id)?.shortTitle}</button>)}</div><p className="mt-8 text-xs text-[#817970]">{provider.updatedLabel}</p></section></main>;
 }
 
 function Favorites({ items, favorites, onProvider, onFavorite, onCatalog }: { items: Provider[]; favorites: string[]; onProvider: (id: string) => void; onFavorite: (id: string) => void; onCatalog: () => void }) {
-  return (
-    <main className="mx-auto min-h-[70vh] max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-      <SectionTitle eyebrow="Сохранённое" title="Избранные подрядчики" text="Список хранится только в этом браузере и помогает быстро вернуться к выбранным профилям." />
-      {items.length > 0 ? <div className="mt-9 grid gap-6 lg:grid-cols-2">{items.map((provider) => <ProviderCard key={provider.id} provider={provider} favorite={favorites.includes(provider.id)} onOpen={() => onProvider(provider.id)} onFavorite={() => onFavorite(provider.id)} />)}</div> : <div className="mt-9"><EmptyState title="Здесь пока пусто" text="Сохраняйте понравившиеся компании кнопкой с сердцем." onAction={onCatalog} action="Открыть каталог" /></div>}
-    </main>
-  );
+  return <main className="mx-auto min-h-[70vh] max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-24"><SectionTitle number="—" eyebrow="Избранное" title="Сохранённые профили" text="Подборка хранится только на этом устройстве." />{items.length ? <div className="mt-12 grid gap-8 lg:grid-cols-2">{items.map((provider) => <ProviderCard key={provider.id} provider={provider} favorite={favorites.includes(provider.id)} onOpen={() => onProvider(provider.id)} onFavorite={() => onFavorite(provider.id)} />)}</div> : <div className="mt-12"><EmptyState title="Вы ещё никого не сохранили" text="Отмечайте интересные профили сердцем, чтобы быстро вернуться к ним позже." onAction={onCatalog} action="Открыть каталог" /></div>}</main>;
 }
 
 function AddCompanyModal({ onClose }: { onClose: () => void }) {
   const [sent, setSent] = useState(false);
-
-  function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const lead = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), company: form.get("company"), category: form.get("category"), city: form.get("city"), contact: form.get("contact"), note: form.get("note") };
-    const current = JSON.parse(localStorage.getItem("prazdniks-provider-leads") ?? "[]");
-    localStorage.setItem("prazdniks-provider-leads", JSON.stringify([lead, ...current]));
-    setSent(true);
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#2b1712]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Добавить компанию">
-      <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-[32px] bg-[#fffaf6] p-6 shadow-2xl sm:p-8">
-        <div className="flex items-start justify-between gap-4"><div><span className="eyebrow">Для подрядчиков</span><h2 className="mt-3 text-3xl font-black tracking-tight">Добавить компанию</h2></div><button onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-2xl border border-orange-100 bg-white" aria-label="Закрыть"><X size={20} /></button></div>
-        {sent ? (
-          <div className="mt-8 rounded-[26px] border border-emerald-100 bg-emerald-50 p-6"><span className="grid size-12 place-items-center rounded-2xl bg-emerald-700 text-white"><Check size={22} /></span><h3 className="mt-5 text-2xl font-black">Черновик сохранён</h3><p className="mt-3 text-sm leading-6 text-stone-600">Сейчас форма работает в тестовом режиме и сохраняет данные только на этом устройстве. Серверную отправку подключим на следующем этапе — до этого сообщение ещё не поступило администратору.</p><button onClick={onClose} className="primary-button mt-6">Понятно</button></div>
-        ) : (
-          <form onSubmit={submit} className="mt-7 grid gap-4">
-            <Field label="Название компании или имя" name="company" placeholder="Например, студия или фотограф" required />
-            <label className="grid gap-2 text-sm font-black">Направление<select name="category" required className="form-control"><option value="">Выберите категорию</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
-            <Field label="Город" name="city" placeholder="Архангельск" required />
-            <Field label="Как с вами связаться" name="contact" placeholder="Телефон, VK, Telegram или сайт" required />
-            <label className="grid gap-2 text-sm font-black">Коротко об услугах<textarea name="note" rows={4} className="min-h-28 rounded-2xl border border-orange-100 bg-white px-4 py-3 text-sm font-semibold outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-50" placeholder="Что вы делаете и где работаете" /></label>
-            <p className="text-xs leading-5 text-stone-500">Размещение на старте бесплатное. Отправляя форму, вы подтверждаете, что можете предоставлять указанные услуги.</p>
-            <button className="primary-button mt-2 w-full" type="submit">Сохранить заявку</button>
-          </form>
-        )}
-      </div>
-    </div>
-  );
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-[#171513]/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true"><div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto bg-[#f3f0e9] p-6 sm:p-10"><div className="flex items-start justify-between gap-5"><div><p className="eyebrow">Праздникс</p><h2 className="font-display mt-4 text-4xl">Добавить профиль</h2></div><button onClick={onClose} className="grid size-11 place-items-center border border-[#bdb6ab]"><X size={19} /></button></div>{sent ? <div className="py-16 text-center"><BadgeCheck className="mx-auto text-[#4c5d50]" size={42} /><h3 className="font-display mt-6 text-4xl">Заявка сохранена</h3><p className="mx-auto mt-4 max-w-md text-sm leading-6 text-[#6b645c]">Это тестовая форма: отправка на сервер пока не подключена. Данные не покидали ваше устройство.</p><button onClick={onClose} className="primary-button mt-8">Закрыть</button></div> : <form onSubmit={(e) => { e.preventDefault(); setSent(true); }} className="mt-9 grid gap-5"><Field label="Название или имя" name="name" placeholder="Как вас знают клиенты" required /><div className="grid gap-5 sm:grid-cols-2"><Field label="Направление" name="category" placeholder="Например, фотограф" required /><Field label="Город" name="city" placeholder="Архангельск" required /></div><Field label="Ссылка для связи" name="contact" placeholder="VK, сайт или Telegram" required /><label className="grid gap-2 text-sm font-semibold">Коротко об услугах<textarea rows={4} className="form-textarea" placeholder="Что вы делаете и где работаете" /></label><p className="text-xs leading-5 text-[#7b746b]">Размещение на старте бесплатное. Перед публикацией мы проверим данные и свяжемся с вами.</p><button className="primary-button mt-2 w-full" type="submit">Сохранить заявку</button></form>}</div></div>;
 }
 
-function Field({ label, name, placeholder, required }: { label: string; name: string; placeholder: string; required?: boolean }) {
-  return <label className="grid gap-2 text-sm font-black">{label}<input className="form-control" name={name} placeholder={placeholder} required={required} /></label>;
-}
-
-function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button onClick={onClick} className={`shrink-0 rounded-full border px-4 py-2.5 text-sm font-bold transition ${active ? "border-[#a74634] bg-[#a74634] text-white" : "border-orange-100 bg-white text-stone-600 hover:border-orange-300"}`}>{children}</button>;
-}
-
-function SectionTitle({ eyebrow, title, text }: { eyebrow: string; title: string; text: string }) {
-  return <div className="max-w-3xl"><span className="eyebrow">{eyebrow}</span><h2 className="mt-3 text-3xl font-black tracking-[-.03em] sm:text-4xl">{title}</h2><p className="mt-4 text-base leading-7 text-stone-600">{text}</p></div>;
-}
-
-function EmptyState({ title, text, onAction, action }: { title: string; text: string; onAction: () => void; action: string }) {
-  return <div className="rounded-[30px] border border-dashed border-orange-200 bg-[#fff8f1] p-8 text-center sm:p-12"><span className="mx-auto grid size-14 place-items-center rounded-2xl bg-white text-orange-700 shadow-sm"><Search size={24} /></span><h3 className="mt-5 text-2xl font-black">{title}</h3><p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-stone-600">{text}</p><button onClick={onAction} className="secondary-button mt-6">{action}</button></div>;
-}
-
-function Footer({ onAdd, onHome }: { onAdd: () => void; onHome: () => void }) {
-  return (
-    <footer className="border-t border-orange-100 bg-white">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3 lg:px-8">
-        <div><button onClick={onHome} className="flex items-center gap-3 text-lg font-black"><span className="grid size-9 place-items-center rounded-xl bg-[#a74634] text-white"><PartyPopper size={18} /></span>Праздникс</button><p className="mt-4 max-w-sm text-sm leading-6 text-stone-500">Каталог подрядчиков для событий в Архангельске и Архангельской области.</p></div>
-        <div><p className="text-sm font-black">Посетителям</p><button onClick={onHome} className="mt-4 block text-sm font-bold text-stone-600 hover:text-orange-800">Каталог направлений</button></div>
-        <div><p className="text-sm font-black">Подрядчикам</p><button onClick={onAdd} className="mt-4 block text-sm font-bold text-orange-800 underline underline-offset-4">Добавить компанию бесплатно</button></div>
-      </div>
-      <div className="border-t border-orange-100 px-4 py-5 text-center text-xs leading-5 text-stone-500">«Праздникс» — информационный каталог. Договор и расчёты происходят напрямую между посетителем и подрядчиком.</div>
-    </footer>
-  );
-}
+function Field({ label, name, placeholder, required }: { label: string; name: string; placeholder: string; required?: boolean }) { return <label className="grid gap-2 text-sm font-semibold">{label}<input className="form-control" name={name} placeholder={placeholder} required={required} /></label>; }
+function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) { return <button onClick={onClick} className={`shrink-0 border px-4 py-2.5 text-xs font-semibold uppercase tracking-[.08em] transition ${active ? "border-[#542432] bg-[#542432] text-white" : "border-[#c5beb3] text-[#5d5650] hover:border-[#542432]"}`}>{children}</button>; }
+function SectionTitle({ number, eyebrow, title, text }: { number: string; eyebrow: string; title: string; text: string }) { return <div className="grid gap-7 md:grid-cols-[80px_1fr]"><span className="font-display text-2xl italic text-[#8b8379]">{number}</span><div className="max-w-3xl"><span className="eyebrow">{eyebrow}</span><h2 className="font-display mt-5 text-4xl leading-[1] tracking-[-.045em] sm:text-6xl">{title}</h2><p className="mt-5 max-w-2xl text-base leading-7 text-[#69625a]">{text}</p></div></div>; }
+function EmptyState({ title, text, onAction, action }: { title: string; text: string; onAction: () => void; action: string }) { return <div className="border border-dashed border-[#aaa195] bg-[#f3f0e9] p-10 text-center sm:p-16"><Search className="mx-auto text-[#542432]" size={28} /><h3 className="font-display mt-6 text-4xl">{title}</h3><p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-[#69625a]">{text}</p><button onClick={onAction} className="outline-button mt-7">{action}</button></div>; }
+function Footer({ onAdd, onHome }: { onAdd: () => void; onHome: () => void }) { return <footer className="border-t border-[#d1cbc0] bg-[#e7e2da]"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.3fr_.7fr_.7fr] lg:px-12"><div><button onClick={onHome} className="font-display text-3xl">Праздникс</button><p className="mt-5 max-w-sm text-sm leading-6 text-[#6e675f]">Городской гид по подрядчикам для событий в Архангельске и Архангельской области.</p></div><div><p className="eyebrow">Посетителям</p><button onClick={onHome} className="mt-5 block text-sm">Каталог направлений</button></div><div><p className="eyebrow">Подрядчикам</p><button onClick={onAdd} className="mt-5 block text-sm">Добавить профиль бесплатно</button></div></div><div className="border-t border-[#d1cbc0] px-5 py-5 text-center text-[11px] text-[#777068]">Информационный каталог. Договор и расчёты происходят напрямую между посетителем и подрядчиком.</div></footer>; }
