@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
   Building2,
@@ -76,8 +76,10 @@ export function EventMarketplace() {
     localStorage.setItem("prazdniks-directory-favorites", JSON.stringify(favorites));
   }, [favorites]);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "auto" });
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
   }, [view]);
 
   const selectedProvider = view.kind === "provider" ? providers.find((item) => item.id === view.id) : undefined;
@@ -108,6 +110,7 @@ export function EventMarketplace() {
   function navigate(next: View) {
     setView(next);
     setMenuOpen(false);
+    requestAnimationFrame(() => window.scrollTo(0, 0));
   }
 
   function selectCategory(id: CategoryId) {
