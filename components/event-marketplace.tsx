@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CakeSlice, Camera, Car, C
 import { categories, cities, providers } from "@/lib/demo-data";
 import type { CategoryId, DirectoryCategory, Provider } from "@/lib/marketplace-types";
 
-type View = { kind: "home" } | { kind: "favorites" } | { kind: "provider"; id: string };
+type View = { kind: "home" } | { kind: "favorites" } | { kind: "category"; id: CategoryId } | { kind: "provider"; id: string };
 const icons: Record<CategoryId, LucideIcon> = { planning: Users, "hosts-music": Mic2, shows: PartyPopper, "photo-video": Camera, venues: Building2, food: CakeSlice, decor: Palette, equipment: Lightbulb, rentals: TentTree, transport: Car, beauty: WandSparkles, fashion: Shirt, "print-gifts": Sparkles, kids: Sparkles, staff: ShieldCheck, weddings: Heart, corporate: Store, other: Users };
 const featuredIds: CategoryId[] = ["hosts-music", "photo-video", "venues", "food", "decor", "shows"];
 const categoryImages: Partial<Record<CategoryId, string>> = {
@@ -45,6 +45,7 @@ export function EventMarketplace() {
   }, [view]);
 
   const selected = view.kind === "provider" ? providers.find((item) => item.id === view.id) : undefined;
+  const selectedDirectoryCategory = view.kind === "category" ? categories.find((item) => item.id === view.id) : undefined;
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("ru");
     const categoryMatches = categories.filter((item) => [item.title, item.shortTitle, item.description, ...item.examples].join(" ").toLocaleLowerCase("ru").includes(needle)).map((item) => item.id);
@@ -56,13 +57,14 @@ export function EventMarketplace() {
 
   const navigate = (next: View) => { setView(next); setMenuOpen(false); };
   const openCatalog = () => { setView({ kind: "home" }); setMenuOpen(false); window.setTimeout(() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" }), 80); };
-  const selectCategory = (id: CategoryId) => { setQuery(""); setCity("Все города"); setCategory(id); setView({ kind: "home" }); window.setTimeout(() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" }), 80); };
+  const selectCategory = (id: CategoryId) => { setQuery(""); setCity("Все города"); setCategory(id); setView({ kind: "category", id }); setMenuOpen(false); };
   const toggleFavorite = (id: string) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
 
   return <div className="min-h-screen bg-[#f3f0e9] text-[#1d1b19]">
     <Header favorites={favorites.length} menuOpen={menuOpen} onMenu={() => setMenuOpen((v) => !v)} onHome={() => navigate({ kind: "home" })} onCatalog={openCatalog} onFavorites={() => navigate({ kind: "favorites" })} onAdd={() => setAddOpen(true)} />
     {view.kind === "home" && <Home query={query} category={category} city={city} filtered={filtered} favorites={favorites} onQuery={setQuery} onCategory={selectCategory} onCategoryFilter={setCategory} onCity={setCity} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onAdd={() => setAddOpen(true)} />}
     {view.kind === "favorites" && <Favorites items={providers.filter((provider) => favorites.includes(provider.id))} favorites={favorites} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onCatalog={() => navigate({ kind: "home" })} />}
+    {view.kind === "category" && selectedDirectoryCategory && <CategoryPage item={selectedDirectoryCategory} items={providers.filter((provider) => provider.categoryIds.includes(selectedDirectoryCategory.id))} favorites={favorites} onBack={() => navigate({ kind: "home" })} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onAdd={() => setAddOpen(true)} />}
     {view.kind === "provider" && selected && <ProviderPage provider={selected} favorite={favorites.includes(selected.id)} onBack={() => navigate({ kind: "home" })} onFavorite={() => toggleFavorite(selected.id)} onCategory={selectCategory} />}
     <Footer onAdd={() => setAddOpen(true)} onHome={() => navigate({ kind: "home" })} />
     {addOpen && <AddCompanyModal onClose={() => setAddOpen(false)} />}
@@ -127,6 +129,18 @@ function CompactCategoryRow({ item, index, count, onClick }: { item: DirectoryCa
 
 function ProviderCard({ provider, favorite, onOpen, onFavorite }: { provider: Provider; favorite: boolean; onOpen: () => void; onFavorite: () => void }) {
   return <article className="provider-card"><div className="relative min-h-[300px] overflow-hidden bg-[#2b2825] sm:min-h-[380px]"><button onClick={onOpen} className="absolute inset-0" aria-label={`Открыть профиль ${provider.name}`}><img src={providerImage(provider.id)} alt="" className="size-full object-cover transition duration-700 hover:scale-[1.02]" /><span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-5 pb-5 pt-20 text-left text-[10px] font-semibold uppercase tracking-[.15em] text-white/75">Редакционная обложка · фотографии профиля готовятся</span></button><button onClick={onFavorite} className={`absolute right-4 top-4 grid size-11 place-items-center border backdrop-blur ${favorite ? "border-[#542432] bg-[#542432] text-white" : "border-white/55 bg-white/80 text-[#211f1d]"}`} aria-label="Избранное"><Heart size={19} fill={favorite ? "currentColor" : "none"} strokeWidth={1.5} /></button></div><div className="border-x border-b border-[#c9c2b8] bg-[#f3f0e9] p-6 sm:p-8"><div className="flex items-start justify-between gap-5"><div><p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#7b3748]">{provider.specialties[0]}</p><h3 className="font-display mt-3 text-3xl leading-none tracking-[-.03em] sm:text-4xl">{provider.name}</h3></div>{provider.verified && <span className="mt-1 flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-[.13em] text-[#4c5d50]"><BadgeCheck size={17} /> Проверено</span>}</div><p className="mt-6 line-clamp-3 text-sm leading-6 text-[#665f58]">{provider.description}</p><div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 border-y border-[#d5cec3] py-4 text-xs text-[#625b54]"><span className="flex items-center gap-2"><MapPin size={14} />{provider.coverage}</span><span>{provider.priceLabel}</span></div><button onClick={onOpen} className="mt-6 flex items-center gap-3 text-sm font-semibold uppercase tracking-[.11em] text-[#542432]">Смотреть профиль <ArrowRight size={16} /></button></div></article>;
+}
+
+function CategoryPage({ item, items, favorites, onBack, onProvider, onFavorite, onAdd }: { item: DirectoryCategory; items: Provider[]; favorites: string[]; onBack: () => void; onProvider: (id: string) => void; onFavorite: (id: string) => void; onAdd: () => void }) {
+  const Icon = icons[item.id];
+  return <main>
+    <section className="border-b border-[#d1cbc0]"><div className="mx-auto grid min-h-[520px] max-w-[1440px] lg:grid-cols-[.9fr_1.1fr]">
+      <div className="flex flex-col justify-between px-5 py-10 sm:px-8 lg:px-12 lg:py-14"><button onClick={onBack} className="text-link flex items-center gap-2 self-start"><ArrowLeft size={16} /> Все направления</button><div className="mt-16"><div className="flex items-center gap-3 text-[#7b3748]"><Icon size={22} strokeWidth={1.3} /><span className="eyebrow">Категория</span></div><h1 className="font-display mt-6 text-5xl leading-[.95] tracking-[-.045em] sm:text-7xl">{item.title}</h1><p className="mt-7 max-w-xl text-base leading-7 text-[#665f58]">{item.description}</p></div></div>
+      <div className="relative min-h-[330px] overflow-hidden border-t border-[#d1cbc0] lg:border-l lg:border-t-0"><img src={categoryImage(item.id)} alt="" className="absolute inset-0 size-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" /><p className="absolute bottom-6 left-6 text-[10px] font-semibold uppercase tracking-[.18em] text-white">Праздникс · Архангельск и область</p></div>
+    </div></section>
+    <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-24"><SectionTitle number="01" eyebrow="Специализации" title="Кого можно найти" text="Выберите нужную услугу внутри направления. Поиск по конкретной специализации появится по мере наполнения профилей." /><div className="mt-10 grid gap-px border border-[#c7c0b5] bg-[#c7c0b5] sm:grid-cols-2 lg:grid-cols-3">{item.examples.map((example, index) => <div key={example} className="flex min-h-20 items-center gap-4 bg-[#f3f0e9] px-5 py-4"><span className="text-xs text-[#8b8379]">{String(index + 1).padStart(2, "0")}</span><span className="text-sm">{example}</span></div>)}</div></section>
+    <section className="border-y border-[#d1cbc0] bg-[#e9e4dc] py-16 lg:py-24"><div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12"><SectionTitle number="02" eyebrow="Профили" title={items.length ? `Подрядчики: ${items.length}` : "Подрядчики добавляются"} text="Партнёры отмечены отдельно. Карточки из открытых источников не означают согласованного сотрудничества и требуют подтверждения владельцем." />{items.length ? <div className="mt-10 grid gap-8 lg:grid-cols-2">{items.map((provider) => <ProviderCard key={provider.id} provider={provider} favorite={favorites.includes(provider.id)} onOpen={() => onProvider(provider.id)} onFavorite={() => onFavorite(provider.id)} />)}</div> : <div className="mt-10"><EmptyState title="Пока нет опубликованных профилей" text="Направление уже создано. Мы проверяем местных специалистов и публикуем только карточки с понятным источником данных." onAction={onAdd} action="Добавить профиль" /></div>}</div></section>
+  </main>;
 }
 
 function ProviderPage({ provider, favorite, onBack, onFavorite, onCategory }: { provider: Provider; favorite: boolean; onBack: () => void; onFavorite: () => void; onCategory: (id: CategoryId) => void }) {

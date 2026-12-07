@@ -54,6 +54,48 @@ export const providers: Provider[] = [
     verified: true,
     updatedLabel: "Данные предоставлены партнёром",
   },
+  {
+    id: "lvk-catering", name: "ЛВК Кейтеринг", categoryIds: ["food", "staff"],
+    specialties: ["кейтеринг", "выездное ресторанное обслуживание"], city: "Архангельск", coverage: "Архангельск",
+    description: "Выездное ресторанное обслуживание. Карточка собрана по открытому источнику и ещё не подтверждена владельцем.",
+    priceLabel: "Условия уточняются", contacts: [{ label: "Источник: 2ГИС", url: "https://2gis.ru/arkhangelsk/firm/70000001027385259", type: "site" }],
+    services: ["Выездное обслуживание", "Банкеты", "Фуршеты"], cover: "/images/category-food-v2.png", isPartner: false, verified: false, updatedLabel: "Найдено в открытом источнике · профиль не подтверждён владельцем",
+  },
+  {
+    id: "art-hall-fabrika", name: "Art Hall · Fabrika Studio", categoryIds: ["venues"],
+    specialties: ["лофт", "площадка для мероприятий"], city: "Архангельск", coverage: "Архангельск",
+    description: "Лофт для событий. Вместимость и условия указаны в открытом каталоге; актуальность нужно подтвердить у площадки.",
+    priceLabel: "Условия уточняются", contacts: [{ label: "Источник: каталог площадок", url: "https://rsrv.rest/ru/arhangelsk/casting", type: "site" }],
+    services: ["Аренда площадки", "Банкеты", "Камерные события"], cover: "/images/category-venues-v2.png", isPartner: false, verified: false, updatedLabel: "Найдено в открытом источнике · профиль не подтверждён владельцем",
+  },
+  {
+    id: "malye-karely", name: "Малые Карелы", categoryIds: ["venues", "food", "weddings", "corporate"],
+    specialties: ["загородная площадка", "шатёр", "размещение гостей"], city: "Область", coverage: "Приморский район Архангельской области",
+    description: "Туристический комплекс для камерных и масштабных событий. Данные основаны на открытой презентации площадки.",
+    priceLabel: "Стоимость по запросу", contacts: [{ label: "Официальная презентация", url: "https://karely.ru/documents/prezentaciya-malye-karely.pdf", type: "site" }],
+    services: ["Площадка", "Шатёр", "Банкеты", "Размещение"], cover: "/images/category-venues-v2.png", isPartner: false, verified: false, updatedLabel: "Найдено в открытом источнике · профиль не подтверждён владельцем",
+  },
+  {
+    id: "tyapa-lyapa", name: "Тяпа-Ляпа", categoryIds: ["shows", "kids"],
+    specialties: ["аниматоры", "детские и подростковые праздники"], city: "Архангельск", coverage: "Архангельск",
+    description: "Праздничные программы, костюмы и оформление для детей и подростков. Информация взята из открытой карточки компании.",
+    priceLabel: "Условия уточняются", contacts: [{ label: "Источник: 2ГИС", url: "https://2gis.ru/arkhangelsk/firm/70000001026566553/tab/info", type: "site" }],
+    services: ["Аниматоры", "Детские программы", "Подростковые программы", "Костюмы"], cover: "/images/category-shows-v2.png", isPartner: false, verified: false, updatedLabel: "Найдено в открытом источнике · профиль не подтверждён владельцем",
+  },
+  {
+    id: "svetlo-studio", name: "SVETLO studio", categoryIds: ["venues", "photo-video"],
+    specialties: ["фотостудия", "зал Loft"], city: "Архангельск", coverage: "Архангельск · Гагарина, 42",
+    description: "Фотостудия и камерное пространство. Параметры зала опубликованы в открытом каталоге фотостудий.",
+    priceLabel: "Актуальную цену уточнить", contacts: [{ label: "Источник: Photoplace", url: "https://photoplace.pro/arhangelsk/svetlo-studio/loft", type: "site" }],
+    services: ["Аренда фотостудии", "Фотосессии", "Камерные съёмки"], cover: "/images/category-photo-video-v2.png", isPartner: false, verified: false, updatedLabel: "Найдено в открытом источнике · профиль не подтверждён владельцем",
+  },
+  {
+    id: "black-river", name: "Black River", categoryIds: ["venues", "weddings", "corporate"],
+    specialties: ["база отдыха", "банкетная площадка", "размещение"], city: "Область", coverage: "Приморский район Архангельской области",
+    description: "Загородная база отдыха и площадка для мероприятий. Событийный формат подтверждён открытой карточкой на карте.",
+    priceLabel: "Стоимость по запросу", contacts: [{ label: "Источник: Яндекс Карты", url: "https://yandex.com/maps/org/chernaya_reka/84270067773/", type: "site" }],
+    services: ["Аренда площадки", "Банкеты", "Размещение гостей", "Загородные события"], cover: "/images/category-venues-v2.png", isPartner: false, verified: false, updatedLabel: "Найдено в открытом источнике · профиль не подтверждён владельцем",
+  },
 ];
 
 export const cities = ["Все города", "Архангельск", "Северодвинск", "Новодвинск", "Область"];
