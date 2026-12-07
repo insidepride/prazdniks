@@ -55,11 +55,12 @@ export function EventMarketplace() {
   }, [category, city, query]);
 
   const navigate = (next: View) => { setView(next); setMenuOpen(false); };
-  const selectCategory = (id: CategoryId) => { setCategory(id); setView({ kind: "home" }); window.setTimeout(() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" }), 30); };
+  const openCatalog = () => { setView({ kind: "home" }); setMenuOpen(false); window.setTimeout(() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" }), 80); };
+  const selectCategory = (id: CategoryId) => { setQuery(""); setCity("Все города"); setCategory(id); setView({ kind: "home" }); window.setTimeout(() => document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" }), 80); };
   const toggleFavorite = (id: string) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
 
   return <div className="min-h-screen bg-[#f3f0e9] text-[#1d1b19]">
-    <Header favorites={favorites.length} menuOpen={menuOpen} onMenu={() => setMenuOpen((v) => !v)} onHome={() => navigate({ kind: "home" })} onFavorites={() => navigate({ kind: "favorites" })} onAdd={() => setAddOpen(true)} />
+    <Header favorites={favorites.length} menuOpen={menuOpen} onMenu={() => setMenuOpen((v) => !v)} onHome={() => navigate({ kind: "home" })} onCatalog={openCatalog} onFavorites={() => navigate({ kind: "favorites" })} onAdd={() => setAddOpen(true)} />
     {view.kind === "home" && <Home query={query} category={category} city={city} filtered={filtered} favorites={favorites} onQuery={setQuery} onCategory={selectCategory} onCategoryFilter={setCategory} onCity={setCity} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onAdd={() => setAddOpen(true)} />}
     {view.kind === "favorites" && <Favorites items={providers.filter((provider) => favorites.includes(provider.id))} favorites={favorites} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onCatalog={() => navigate({ kind: "home" })} />}
     {view.kind === "provider" && selected && <ProviderPage provider={selected} favorite={favorites.includes(selected.id)} onBack={() => navigate({ kind: "home" })} onFavorite={() => toggleFavorite(selected.id)} onCategory={selectCategory} />}
@@ -68,14 +69,14 @@ export function EventMarketplace() {
   </div>;
 }
 
-function Header({ favorites, menuOpen, onMenu, onHome, onFavorites, onAdd }: { favorites: number; menuOpen: boolean; onMenu: () => void; onHome: () => void; onFavorites: () => void; onAdd: () => void }) {
+function Header({ favorites, menuOpen, onMenu, onHome, onCatalog, onFavorites, onAdd }: { favorites: number; menuOpen: boolean; onMenu: () => void; onHome: () => void; onCatalog: () => void; onFavorites: () => void; onAdd: () => void }) {
   return <header className="sticky top-0 z-40 border-b border-[#d9d3c8] bg-[#f3f0e9]/95 backdrop-blur-xl">
     <div className="mx-auto flex h-17 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
       <button onClick={onHome} className="flex items-baseline gap-3" aria-label="На главную"><span className="font-display text-[27px] leading-none tracking-[-.04em]">Праздникс</span><span className="hidden text-[10px] font-semibold uppercase tracking-[.19em] text-[#766f67] sm:inline">Архангельск · область</span></button>
-      <nav className="hidden items-center gap-8 md:flex"><button onClick={onHome} className="nav-link">Каталог</button><button onClick={onFavorites} className="nav-link">Избранное{favorites ? ` · ${favorites}` : ""}</button><button onClick={onAdd} className="primary-button">Добавить профиль</button></nav>
+      <nav className="hidden items-center gap-8 md:flex"><button onClick={onCatalog} className="nav-link">Каталог</button><button onClick={onFavorites} className="nav-link">Избранное{favorites ? ` · ${favorites}` : ""}</button><button onClick={onAdd} className="primary-button">Добавить профиль</button></nav>
       <button onClick={onMenu} className="grid size-11 place-items-center border border-[#cfc8bc] md:hidden" aria-label="Открыть меню">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
     </div>
-    {menuOpen && <div className="border-t border-[#d9d3c8] bg-[#f3f0e9] p-4 md:hidden"><button onClick={onHome} className="mobile-nav-link">Каталог</button><button onClick={onFavorites} className="mobile-nav-link">Избранное · {favorites}</button><button onClick={onAdd} className="primary-button mt-3 w-full">Добавить профиль</button></div>}
+    {menuOpen && <div className="border-t border-[#d9d3c8] bg-[#f3f0e9] p-4 md:hidden"><button onClick={onCatalog} className="mobile-nav-link">Каталог</button><button onClick={onFavorites} className="mobile-nav-link">Избранное · {favorites}</button><button onClick={onAdd} className="primary-button mt-3 w-full">Добавить профиль</button></div>}
   </header>;
 }
 
