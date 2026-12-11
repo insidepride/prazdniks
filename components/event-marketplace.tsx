@@ -12,6 +12,16 @@ import {
 import { categories, cities, eventTypes, providers, searchAliases } from "@/lib/demo-data";
 import type { CategoryId, DirectoryCategory, Provider } from "@/lib/marketplace-types";
 
+const featuredCategoryIds: CategoryId[] = ["hosts", "photo-video", "decor", "venues", "catering", "shows"];
+const featuredCategoryImages: Partial<Record<CategoryId, string>> = {
+  hosts: "/images/category-hosts-music-v2.png",
+  "photo-video": "/images/category-photo-video-v2.png",
+  decor: "/images/category-decor-v2.png",
+  venues: "/images/category-venues-v2.png",
+  catering: "/images/category-food-v2.png",
+  shows: "/images/category-shows-v2.png",
+};
+
 type View = { kind: "home" } | { kind: "favorites" } | { kind: "category"; id: CategoryId } | { kind: "provider"; id: string };
 
 const icons: Record<CategoryId, LucideIcon> = {
@@ -126,8 +136,9 @@ function Home({ query, category, city, eventType, filtered, favorites, onQuery, 
     </div></section>
 
     <section className="mx-auto max-w-[1320px] px-5 py-16 sm:px-8 lg:px-10 lg:py-24">
-      <SectionHeading eyebrow="Направления" title="Всё необходимое для события" text="Шестнадцать понятных разделов. Узкие услуги находятся внутри и участвуют в поиске." />
-      <div className="mt-10 grid border-l border-t border-[#d8d2c8] sm:grid-cols-2 lg:grid-cols-4">{categories.map((item) => <CategoryTile key={item.id} item={item} count={providers.filter((provider) => provider.categoryIds.includes(item.id)).length} onClick={() => onCategory(item.id)} />)}</div>
+      <SectionHeading eyebrow="Направления" title="Найдите свою команду" text="Начните с главного направления. Узкие услуги и специализации найдутся внутри раздела и через поиск." />
+      <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">{featuredCategoryIds.map((id) => { const item = categories.find((categoryItem) => categoryItem.id === id)!; return <FeaturedCategoryCard key={id} item={item} image={featuredCategoryImages[id]!} count={providers.filter((provider) => provider.categoryIds.includes(id)).length} onClick={() => onCategory(id)} />; })}</div>
+      <div className="mt-5 grid border-l border-t border-[#d8d2c8] sm:grid-cols-2 lg:grid-cols-5">{categories.filter((item) => !featuredCategoryIds.includes(item.id)).map((item) => <CategoryTile key={item.id} item={item} count={providers.filter((provider) => provider.categoryIds.includes(item.id)).length} onClick={() => onCategory(item.id)} />)}</div>
     </section>
 
     <section id="catalog" className="scroll-mt-24 border-y border-[#dad5cc] bg-[#efebe4] py-16 lg:py-24"><div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10">
@@ -151,6 +162,10 @@ function CategoryTile({ item, count, onClick }: { item: DirectoryCategory; count
   return <button onClick={onClick} className="group min-h-44 border-b border-r border-[#d8d2c8] bg-[#f7f5f0] p-6 text-left transition hover:bg-white sm:p-7"><div className="flex items-start justify-between"><Icon size={22} strokeWidth={1.35} className="text-[#6d3643]" /><span className="text-xs text-[#8a837a]">{count || "—"}</span></div><h3 className="font-display mt-9 text-2xl leading-tight tracking-[-.025em]">{item.shortTitle}</h3><p className="mt-3 text-sm leading-5 text-[#706960]">{item.examples.slice(0, 3).join(", ")}</p></button>;
 }
 
+function FeaturedCategoryCard({ item, image, count, onClick }: { item: DirectoryCategory; image: string; count: number; onClick: () => void }) {
+  return <button onClick={onClick} className="group relative min-h-[330px] overflow-hidden bg-[#2b2724] text-left text-white"><img src={image} alt="" className="absolute inset-0 size-full object-cover transition duration-700 group-hover:scale-[1.025]" /><span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/5" /><span className="absolute inset-x-0 bottom-0 p-6 sm:p-7"><span className="text-xs font-semibold uppercase tracking-[.13em] text-white/75">{count ? `${count} профилей` : "Раздел пополняется"}</span><span className="font-display mt-2 block text-4xl leading-none tracking-[-.035em]">{item.shortTitle}</span><span className="mt-3 block max-w-sm text-sm leading-6 text-white/80">{item.examples.slice(0, 3).join(", ")}</span></span></button>;
+}
+
 function ProviderCard({ provider, favorite, onOpen, onFavorite }: { provider: Provider; favorite: boolean; onOpen: () => void; onFavorite: () => void }) {
   return <article className="overflow-hidden border border-[#cbc4b9] bg-[#f7f5f0]"><div className="relative aspect-[4/3] overflow-hidden bg-[#ded8cf]"><button onClick={onOpen} className="absolute inset-0" aria-label={`Открыть профиль ${provider.name}`}><img src={provider.cover} alt="" className="size-full object-cover transition duration-500 hover:scale-[1.015]" /></button><button onClick={onFavorite} className={`absolute right-3 top-3 grid size-11 place-items-center border backdrop-blur ${favorite ? "border-[#5b2938] bg-[#5b2938] text-white" : "border-white/70 bg-white/85"}`} aria-label="Добавить в избранное"><Heart size={18} fill={favorite ? "currentColor" : "none"} /></button></div><div className="p-6"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.12em] text-[#6d3643]">{provider.specialties[0]}</p><h3 className="font-display mt-2 text-3xl leading-tight tracking-[-.03em]">{provider.name}</h3></div>{provider.verified && <BadgeCheck className="shrink-0 text-[#4c654f]" size={20} />}</div><p className="mt-4 line-clamp-2 text-sm leading-6 text-[#665f58]">{provider.description}</p><div className="mt-5 flex items-center gap-2 border-t border-[#d8d1c7] pt-4 text-xs text-[#716a62]"><MapPin size={14} />{provider.coverage}</div><button onClick={onOpen} className="mt-5 text-sm font-semibold text-[#5b2938] underline decoration-[#b28f7a] underline-offset-4">Открыть профиль</button></div></article>;
 }
@@ -169,11 +184,23 @@ function ProviderListPage({ title, description, items, favorites, onBack, onProv
 }
 
 function AddCompanyModal({ onClose }: { onClose: () => void }) {
-  const [prepared, setPrepared] = useState(false);
-  return <div className="fixed inset-0 z-50 grid place-items-center bg-[#171513]/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true"><div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto bg-[#f7f5f0] p-6 sm:p-9"><div className="flex items-start justify-between"><div><p className="eyebrow">Для подрядчиков</p><h2 className="font-display mt-3 text-4xl">Добавить компанию</h2></div><button onClick={onClose} className="grid size-11 place-items-center border border-[#c7c0b5]" aria-label="Закрыть"><X size={19} /></button></div>{prepared ? <div className="py-14"><h3 className="font-display text-4xl">Данные подготовлены</h3><p className="mt-5 text-base leading-7 text-[#655f58]">Форма приёма заявок ещё не подключена к серверу. Мы не отправляем введённые данные и не создаём видимость регистрации.</p><button onClick={onClose} className="primary-button mt-8">Закрыть</button></div> : <form onSubmit={(event) => { event.preventDefault(); setPrepared(true); }} className="mt-8 grid gap-5"><Field label="Название или имя" placeholder="Как вас знают клиенты" /><div className="grid gap-5 sm:grid-cols-2"><Field label="Направление" placeholder="Например, декоратор" /><Field label="Город" placeholder="Архангельск" /></div><Field label="Ссылка для связи" placeholder="VK, сайт или Telegram" /><label className="grid gap-2 text-sm font-semibold">Коротко об услугах<textarea className="form-textarea" placeholder="Что вы делаете и где работаете" /></label><p className="text-xs leading-5 text-[#7a736a]">Перед запуском нужно подключить адрес получателя или серверное хранение заявок.</p><button type="submit" className="primary-button">Проверить форму</button></form>}</div></div>;
+  const [state, setState] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [error, setError] = useState("");
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setState("sending"); setError("");
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/company-applications", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+      name: form.get("name"), category: form.get("category"), city: form.get("city"), contact: form.get("contact"), description: form.get("description"), website: form.get("website"), consent: form.get("consent") === "on",
+    }) });
+    const result = await response.json().catch(() => ({})) as { error?: string };
+    if (!response.ok) { setError(result.error ?? "Не удалось отправить заявку."); setState("error"); return; }
+    setState("success");
+  };
+  return <div className="fixed inset-0 z-50 grid place-items-center bg-[#171513]/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true"><div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto bg-[#f7f5f0] p-6 sm:p-9"><div className="flex items-start justify-between"><div><p className="eyebrow">Для подрядчиков</p><h2 className="font-display mt-3 text-4xl">Добавить компанию</h2></div><button onClick={onClose} className="grid size-11 place-items-center border border-[#c7c0b5]" aria-label="Закрыть"><X size={19} /></button></div>{state === "success" ? <div className="py-14"><BadgeCheck size={30} className="text-[#4c654f]" /><h3 className="font-display mt-5 text-4xl">Заявка принята</h3><p className="mt-5 text-base leading-7 text-[#655f58]">Мы проверим информацию и свяжемся с вами по указанному контакту перед публикацией профиля.</p><button onClick={onClose} className="primary-button mt-8">Готово</button></div> : <form onSubmit={submit} className="mt-8 grid gap-5"><Field name="name" label="Название или имя" placeholder="Как вас знают клиенты" /><div className="grid gap-5 sm:grid-cols-2"><Field name="category" label="Направление" placeholder="Например, декоратор" /><Field name="city" label="Город" placeholder="Архангельск" /></div><Field name="contact" label="Ссылка или контакт" placeholder="VK, сайт, Telegram или телефон" /><label className="grid gap-2 text-sm font-semibold">Коротко об услугах<textarea name="description" className="form-textarea" placeholder="Что вы делаете и где работаете" /></label><label className="hidden" aria-hidden="true">Сайт<input name="website" tabIndex={-1} autoComplete="off" /></label><label className="flex items-start gap-3 text-sm leading-6 text-[#665f58]"><input required name="consent" type="checkbox" className="mt-1 size-4 accent-[#5b2938]" /><span>Согласен на обработку указанных данных для проверки и публикации профиля в каталоге.</span></label>{error && <p className="border border-[#a84958] bg-[#f5e8e9] p-3 text-sm text-[#7b2131]">{error}</p>}<button disabled={state === "sending"} type="submit" className="primary-button disabled:cursor-wait disabled:opacity-60">{state === "sending" ? "Отправляем…" : "Отправить заявку"}</button></form>}</div></div>;
 }
 
-function Field({ label, placeholder }: { label: string; placeholder: string }) { return <label className="grid gap-2 text-sm font-semibold">{label}<input required className="form-control" placeholder={placeholder} /></label>; }
+function Field({ name, label, placeholder }: { name: string; label: string; placeholder: string }) { return <label className="grid gap-2 text-sm font-semibold">{label}<input name={name} required className="form-control" placeholder={placeholder} /></label>; }
 function Select({ value, values, onChange, bare, border }: { value: string; values: string[]; onChange: (value: string) => void; bare?: boolean; border?: boolean }) { return <label className={`relative block ${border ? "sm:border-l sm:border-[#d7d0c6]" : ""}`}><select value={value} onChange={(event) => onChange(event.target.value)} className={`${bare ? "h-14" : "form-control"} w-full appearance-none bg-transparent px-4 pr-10 text-sm outline-none`}>{values.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2" size={16} /></label>; }
 function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) { return <button onClick={onClick} className={`shrink-0 border px-4 py-2.5 text-xs font-semibold transition ${active ? "border-[#5b2938] bg-[#5b2938] text-white" : "border-[#c8c0b5] bg-[#f7f5f0] text-[#5d5650] hover:border-[#5b2938]"}`}>{children}</button>; }
 function SectionHeading({ eyebrow, title, text }: { eyebrow: string; title: string; text: string }) { return <div className="max-w-3xl"><span className="eyebrow">{eyebrow}</span><h2 className="font-display mt-4 text-4xl leading-[1.04] tracking-[-.04em] sm:text-5xl">{title}</h2><p className="mt-5 max-w-2xl text-base leading-7 text-[#69625a]">{text}</p></div>; }
