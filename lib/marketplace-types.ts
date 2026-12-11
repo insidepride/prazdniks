@@ -1,21 +1,19 @@
 export type CategoryId =
   | "planning"
-  | "hosts-music"
+  | "hosts"
+  | "djs"
+  | "musicians"
   | "shows"
   | "photo-video"
-  | "venues"
-  | "food"
   | "decor"
   | "equipment"
-  | "rentals"
-  | "transport"
-  | "beauty"
-  | "fashion"
-  | "print-gifts"
+  | "venues"
+  | "catering"
+  | "desserts"
   | "kids"
-  | "staff"
-  | "weddings"
-  | "corporate"
+  | "beauty-fashion"
+  | "entertainment"
+  | "transport-rentals"
   | "other";
 
 export type DirectoryCategory = {
@@ -44,6 +42,7 @@ export type Provider = {
   priceLabel: string;
   contacts: ProviderContact[];
   services: string[];
+  eventTypes: string[];
   cover: string;
   isPartner: boolean;
   verified: boolean;
