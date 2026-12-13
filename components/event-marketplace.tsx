@@ -40,6 +40,7 @@ const eventGuides = [
 ] as const;
 
 type View = { kind: "home" } | { kind: "favorites" } | { kind: "category"; id: CategoryId } | { kind: "provider"; id: string };
+type AuthState = { status: "loading" | "guest" | "signed-in"; displayName?: string };
 
 const icons: Record<CategoryId, LucideIcon> = {
   planning: Users, hosts: Mic2, djs: Music2, musicians: Music2, shows: PartyPopper,
@@ -72,6 +73,8 @@ export function EventMarketplace() {
   const [city, setCity] = useState("Все города");
   const [eventType, setEventType] = useState("Все события");
   const [favorites, setFavorites] = useState<string[]>([]);
+  const [favoritesReady, setFavoritesReady] = useState(false);
+  const [auth, setAuth] = useState<AuthState>({ status: "loading" });
   const [addOpen, setAddOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -80,11 +83,39 @@ export function EventMarketplace() {
     window.addEventListener("hashchange", onHash);
     const timer = window.setTimeout(() => {
       onHash();
+      const initialQuery = new URLSearchParams(window.location.search).get("q");
+      if (initialQuery) setQuery(initialQuery);
       try { setFavorites(JSON.parse(localStorage.getItem("prazdniks-directory-favorites") ?? "[]")); } catch { setFavorites([]); }
+      setFavoritesReady(true);
     }, 0);
     return () => { window.clearTimeout(timer); window.removeEventListener("hashchange", onHash); };
   }, []);
-  useEffect(() => { localStorage.setItem("prazdniks-directory-favorites", JSON.stringify(favorites)); }, [favorites]);
+  useEffect(() => {
+    if (!favoritesReady) return;
+    localStorage.setItem("prazdniks-directory-favorites", JSON.stringify(favorites));
+    if (auth.status !== "signed-in") return;
+    const timer = window.setTimeout(() => {
+      void fetch("/api/favorites", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ ids: favorites }) });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [auth.status, favorites, favoritesReady]);
+  useEffect(() => {
+    if (!favoritesReady) return;
+    let active = true;
+    void (async () => {
+      try {
+        const me = await fetch("/api/me", { cache: "no-store" }).then((response) => response.json()) as { signedIn?: boolean; displayName?: string };
+        if (!me.signedIn) { if (active) setAuth({ status: "guest" }); return; }
+        const cloud = await fetch("/api/favorites", { cache: "no-store" }).then((response) => response.json()) as { ids?: string[] };
+        if (!active) return;
+        setFavorites((current) => [...new Set([...current, ...(cloud.ids ?? [])])]);
+        setAuth({ status: "signed-in", displayName: me.displayName });
+      } catch {
+        if (active) setAuth({ status: "guest" });
+      }
+    })();
+    return () => { active = false; };
+  }, [favoritesReady]);
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [view]);
 
   const filtered = useMemo(() => {
@@ -129,7 +160,7 @@ export function EventMarketplace() {
   const selectedProvider = view.kind === "provider" ? providers.find((item) => item.id === view.id) : undefined;
 
   return <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f7f8f8] text-[#111314]">
-    <Header favorites={favorites.length} menuOpen={menuOpen} onMenu={() => setMenuOpen((value) => !value)} onHome={() => navigate({ kind: "home" })} onCatalog={openCatalog} onFavorites={() => navigate({ kind: "favorites" })} onAdd={() => setAddOpen(true)} />
+    <Header favorites={favorites.length} auth={auth} menuOpen={menuOpen} onMenu={() => setMenuOpen((value) => !value)} onHome={() => navigate({ kind: "home" })} onCatalog={openCatalog} onFavorites={() => navigate({ kind: "favorites" })} onAdd={() => setAddOpen(true)} />
     {view.kind === "home" && <Home query={query} category={category} city={city} eventType={eventType} filtered={filtered} favorites={favorites} onQuery={setQuery} onCategory={selectCategory} onCategoryFilter={setCategory} onCity={setCity} onEventType={setEventType} onEventGuide={selectEventGuide} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onAdd={() => setAddOpen(true)} />}
     {view.kind === "favorites" && <ProviderListPage title="Избранное" description="Профили, которые вы сохранили на этом устройстве." items={providers.filter((provider) => favorites.includes(provider.id))} favorites={favorites} onBack={openCatalog} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} />}
     {selectedCategory && <CategoryPage item={selectedCategory} items={providers.filter((provider) => provider.categoryIds.includes(selectedCategory.id))} favorites={favorites} onBack={() => navigate({ kind: "home" })} onProvider={(id) => navigate({ kind: "provider", id })} onFavorite={toggleFavorite} onAdd={() => setAddOpen(true)} />}
@@ -139,14 +170,14 @@ export function EventMarketplace() {
   </div>;
 }
 
-function Header({ favorites, menuOpen, onMenu, onHome, onCatalog, onFavorites, onAdd }: { favorites: number; menuOpen: boolean; onMenu: () => void; onHome: () => void; onCatalog: () => void; onFavorites: () => void; onAdd: () => void }) {
+function Header({ favorites, auth, menuOpen, onMenu, onHome, onCatalog, onFavorites, onAdd }: { favorites: number; auth: AuthState; menuOpen: boolean; onMenu: () => void; onHome: () => void; onCatalog: () => void; onFavorites: () => void; onAdd: () => void }) {
   return <header className="sticky top-0 z-40 border-b border-[#dfe2e4] bg-white/90 backdrop-blur-xl">
     <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between px-5 sm:px-8 lg:px-10">
       <button onClick={onHome} aria-label="На главную" className="font-display text-[27px] leading-none tracking-[-.045em]">Праздникс</button>
-      <nav className="hidden items-center gap-8 md:flex"><button onClick={onCatalog} className="nav-link">Каталог</button><button onClick={onFavorites} className="nav-link">Избранное{favorites ? ` ${favorites}` : ""}</button><button onClick={onAdd} className="primary-button">Добавить компанию</button></nav>
+      <nav className="hidden items-center gap-7 md:flex"><button onClick={onCatalog} className="nav-link">Каталог</button><button onClick={onFavorites} className="nav-link">Избранное{favorites ? ` ${favorites}` : ""}</button>{auth.status === "signed-in" ? <a href="/signout-with-chatgpt?return_to=/" target="_top" className="nav-link" title={auth.displayName}>Выйти</a> : <a href="/signin-with-chatgpt?return_to=/" target="_top" className="nav-link">Войти</a>}<button onClick={onAdd} className="primary-button">Добавить компанию</button></nav>
       <button onClick={onMenu} className="grid size-11 place-items-center border border-[#d1cbc1] md:hidden" aria-label="Открыть меню">{menuOpen ? <X size={20} /> : <Menu size={20} />}</button>
     </div>
-    {menuOpen && <div className="border-t border-[#dfe2e4] bg-white p-4 md:hidden"><button onClick={onCatalog} className="mobile-nav-link">Каталог</button><button onClick={onFavorites} className="mobile-nav-link">Избранное {favorites}</button><button onClick={onAdd} className="primary-button mt-3 w-full">Добавить компанию</button></div>}
+    {menuOpen && <div className="border-t border-[#dfe2e4] bg-white p-4 md:hidden"><button onClick={onCatalog} className="mobile-nav-link">Каталог</button><button onClick={onFavorites} className="mobile-nav-link">Избранное {favorites}</button>{auth.status === "signed-in" ? <a href="/signout-with-chatgpt?return_to=/" target="_top" className="mobile-nav-link">Выйти из аккаунта</a> : <a href="/signin-with-chatgpt?return_to=/" target="_top" className="mobile-nav-link">Войти и сохранить избранное</a>}<button onClick={onAdd} className="primary-button mt-3 w-full">Добавить компанию</button></div>}
   </header>;
 }
 
@@ -199,7 +230,7 @@ function CategoryShowcase({ activeId, onActive, onOpen }: { activeId: CategoryId
 }
 
 function ProviderCard({ provider, favorite, onOpen, onFavorite, layout = "grid", index = 0 }: { provider: Provider; favorite: boolean; onOpen: () => void; onFavorite: () => void; layout?: "grid" | "list"; index?: number }) {
-  return <article className={`provider-card-modern ${layout === "list" ? "is-list" : ""}`} style={{ "--delay": `${Math.min(index, 8) * 45}ms` } as React.CSSProperties}><div className="provider-card-media"><button onClick={onOpen} className="absolute inset-0" aria-label={`Открыть профиль ${provider.name}`}><img src={provider.cover} alt="" /></button><button onClick={onFavorite} className={`favorite-button ${favorite ? "is-active" : ""}`} aria-label="Добавить в избранное"><Heart size={18} fill={favorite ? "currentColor" : "none"} /></button></div><div className="provider-card-body"><div className="flex items-start justify-between gap-4"><div><p className="provider-kicker">{provider.specialties[0]}</p><h3 className="font-display mt-2 text-3xl leading-tight tracking-[-.04em]">{provider.name}</h3></div>{provider.verified && <BadgeCheck className="shrink-0 text-[#45634b]" size={20} />}</div><p className="mt-4 line-clamp-2 text-sm leading-6 text-[#64686c]">{provider.description}</p><div className="mt-5 flex items-center gap-2 border-t border-[#dfe2e4] pt-4 text-xs text-[#72777b]"><MapPin size={14} />{provider.coverage}</div><div className={`profile-status mt-4 ${provider.verified ? "is-verified" : ""}`}><ShieldCheck size={14} /><span>{provider.verified ? "Данные от партнёра" : "Открытый источник"}</span></div><button onClick={onOpen} className="mt-5 text-sm font-semibold text-[#2f5e51] underline decoration-[#b8d1c6] underline-offset-4">Открыть профиль</button></div></article>;
+  return <article className={`provider-card-modern ${layout === "list" ? "is-list" : ""}`} style={{ "--delay": `${Math.min(index, 8) * 45}ms` } as React.CSSProperties}><div className="provider-card-media"><button onClick={onOpen} className="absolute inset-0" aria-label={`Открыть профиль ${provider.name}`}>{provider.cover ? <img src={provider.cover} alt="" /> : <span className="provider-monogram">{getInitials(provider.name)}</span>}</button><button onClick={onFavorite} className={`favorite-button ${favorite ? "is-active" : ""}`} aria-label="Добавить в избранное"><Heart size={18} fill={favorite ? "currentColor" : "none"} /></button></div><div className="provider-card-body"><div className="flex items-start justify-between gap-4"><div><p className="provider-kicker">{provider.specialties[0]}</p><h3 className="font-display mt-2 text-3xl leading-tight tracking-[-.04em]">{provider.name}</h3></div>{provider.verified && <BadgeCheck className="shrink-0 text-[#45634b]" size={20} />}</div><p className="mt-4 line-clamp-2 text-sm leading-6 text-[#64686c]">{provider.description}</p><div className="mt-5 flex items-center gap-2 border-t border-[#dfe2e4] pt-4 text-xs text-[#72777b]"><MapPin size={14} />{provider.coverage}</div><div className={`profile-status mt-4 ${provider.verified ? "is-verified" : ""}`}><ShieldCheck size={14} /><span>{provider.verified ? "Данные от партнёра" : "Открытый источник"}</span></div><button onClick={onOpen} className="mt-5 text-sm font-semibold text-[#2f5e51] underline decoration-[#b8d1c6] underline-offset-4">Открыть профиль</button></div></article>;
 }
 
 function CategoryPage({ item, items, favorites, onBack, onProvider, onFavorite, onAdd }: { item: DirectoryCategory; items: Provider[]; favorites: string[]; onBack: () => void; onProvider: (id: string) => void; onFavorite: (id: string) => void; onAdd: () => void }) {
@@ -209,7 +240,11 @@ function CategoryPage({ item, items, favorites, onBack, onProvider, onFavorite, 
 
 function ProviderPage({ provider, favorite, favorites, onBack, onFavorite, onCategory, onProvider, onToggleFavorite }: { provider: Provider; favorite: boolean; favorites: string[]; onBack: () => void; onFavorite: () => void; onCategory: (id: CategoryId) => void; onProvider: (id: string) => void; onToggleFavorite: (id: string) => void }) {
   const related = providers.filter((item) => item.id !== provider.id && item.categoryIds.some((id) => provider.categoryIds.includes(id))).slice(0, 3);
-  return <main className="mx-auto max-w-[1320px] px-5 py-10 sm:px-8 lg:px-10 lg:py-16"><button onClick={onBack} className="text-link">К каталогу</button><section className="mt-8 grid border border-[#d9e2dd] lg:grid-cols-[1fr_1fr]"><div className="relative min-h-[380px] lg:min-h-[650px]"><img src={provider.cover} alt="" className="absolute inset-0 size-full object-cover" /></div><div className="flex flex-col justify-between p-7 sm:p-10 lg:p-12"><div><div className="flex items-center justify-between"><p className="eyebrow">Профиль подрядчика</p><button onClick={onFavorite} className={`grid size-11 place-items-center border ${favorite ? "border-[#1f4439] bg-[#1f4439] text-white" : "border-[#c6d1cc]"}`} aria-label="Добавить в избранное"><Heart size={18} fill={favorite ? "currentColor" : "none"} /></button></div><h1 className="font-display mt-7 text-5xl leading-[.98] tracking-[-.045em] sm:text-6xl">{provider.name}</h1><p className="mt-5 flex items-center gap-2 text-sm text-[#66716c]"><MapPin size={15} />{provider.coverage}</p><div className={`profile-status mt-5 w-fit ${provider.verified ? "is-verified" : ""}`}><ShieldCheck size={14} /><span>{provider.verified ? "Данные предоставлены партнёром" : "Карточка собрана по открытому источнику"}</span></div><p className="mt-8 text-base leading-8 text-[#59645f]">{provider.description}</p><div className="mt-7 flex flex-wrap gap-2">{provider.specialties.map((item) => <span key={item} className="tag">{item}</span>)}</div></div><div className="mt-10 border-t border-[#d9e2dd] pt-7"><p className="text-sm">{provider.priceLabel}</p>{provider.contacts.map((contact) => <a key={contact.url} href={contact.url} target="_blank" rel="noreferrer" className="primary-button mt-5 w-full sm:w-auto">{contact.label}</a>)}<p className="mt-4 text-xs leading-5 text-[#78837e]">Условия и расчёты обсуждаются напрямую с подрядчиком.</p></div></div></section><section className="grid gap-8 py-14 lg:grid-cols-[.65fr_1.35fr] lg:py-20"><div><p className="eyebrow">Услуги</p><h2 className="font-display mt-4 text-4xl">Что можно заказать</h2></div><div className="border-t border-[#d9e2dd]">{provider.services.map((service) => <div key={service} className="border-b border-[#d9e2dd] py-5 text-lg">{service}</div>)}</div></section><section className="border-t border-[#d9e2dd] py-10"><div className="flex flex-wrap gap-2">{provider.categoryIds.map((id) => <button key={id} onClick={() => onCategory(id)} className="outline-button">{categories.find((item) => item.id === id)?.shortTitle}</button>)}</div><p className="mt-7 text-xs text-[#78837e]">{provider.updatedLabel}</p></section>{related.length > 0 && <section className="border-t border-[#d9e2dd] py-14 lg:py-20"><SectionHeading eyebrow="Ещё в этом направлении" title="Похожие профили" text="Сравните специализации, географию и способ связи до обращения." /><div className="mt-10 grid gap-7 md:grid-cols-2 xl:grid-cols-3">{related.map((item) => <ProviderCard key={item.id} provider={item} favorite={favorites.includes(item.id)} onOpen={() => onProvider(item.id)} onFavorite={() => onToggleFavorite(item.id)} />)}</div></section>}</main>;
+  return <main className="mx-auto max-w-[1320px] px-5 py-10 sm:px-8 lg:px-10 lg:py-16"><button onClick={onBack} className="text-link">К каталогу</button><section className="mt-8 grid border border-[#d9e2dd] lg:grid-cols-[1fr_1fr]"><div className="relative min-h-[380px] overflow-hidden bg-[#e7ece9] lg:min-h-[650px]">{provider.cover ? <img src={provider.cover} alt="" className="absolute inset-0 size-full object-cover" /> : <div className="provider-monogram absolute inset-0">{getInitials(provider.name)}</div>}</div><div className="flex flex-col justify-between p-7 sm:p-10 lg:p-12"><div><div className="flex items-center justify-between"><p className="eyebrow">Профиль подрядчика</p><button onClick={onFavorite} className={`grid size-11 place-items-center border ${favorite ? "border-[#1f4439] bg-[#1f4439] text-white" : "border-[#c6d1cc]"}`} aria-label="Добавить в избранное"><Heart size={18} fill={favorite ? "currentColor" : "none"} /></button></div><h1 className="font-display mt-7 text-5xl leading-[.98] tracking-[-.045em] sm:text-6xl">{provider.name}</h1><p className="mt-5 flex items-center gap-2 text-sm text-[#66716c]"><MapPin size={15} />{provider.coverage}</p><div className={`profile-status mt-5 w-fit ${provider.verified ? "is-verified" : ""}`}><ShieldCheck size={14} /><span>{provider.verified ? "Данные предоставлены партнёром" : "Карточка собрана по открытому источнику"}</span></div><p className="mt-8 text-base leading-8 text-[#59645f]">{provider.description}</p><div className="mt-7 flex flex-wrap gap-2">{provider.specialties.map((item) => <span key={item} className="tag">{item}</span>)}</div></div><div className="mt-10 border-t border-[#d9e2dd] pt-7"><p className="text-sm">{provider.priceLabel}</p>{provider.contacts.map((contact) => <a key={contact.url} href={contact.url} target={contact.type === "phone" ? undefined : "_blank"} rel={contact.type === "phone" ? undefined : "noreferrer"} className="primary-button mr-2 mt-5 w-full sm:w-auto">{contact.label}</a>)}<p className="mt-4 text-xs leading-5 text-[#78837e]">Условия и расчёты обсуждаются напрямую с подрядчиком.</p></div></div></section><section className="grid gap-8 py-14 lg:grid-cols-[.65fr_1.35fr] lg:py-20"><div><p className="eyebrow">Услуги</p><h2 className="font-display mt-4 text-4xl">Что можно заказать</h2></div><div className="border-t border-[#d9e2dd]">{provider.services.map((service) => <div key={service} className="border-b border-[#d9e2dd] py-5 text-lg">{service}</div>)}</div></section><section className="border-t border-[#d9e2dd] py-10"><div className="flex flex-wrap gap-2">{provider.categoryIds.map((id) => <button key={id} onClick={() => onCategory(id)} className="outline-button">{categories.find((item) => item.id === id)?.shortTitle}</button>)}</div><p className="mt-7 text-xs text-[#78837e]">{provider.updatedLabel}</p></section>{related.length > 0 && <section className="border-t border-[#d9e2dd] py-14 lg:py-20"><SectionHeading eyebrow="Ещё в этом направлении" title="Похожие профили" text="Сравните специализации, географию и способ связи до обращения." /><div className="mt-10 grid gap-7 md:grid-cols-2 xl:grid-cols-3">{related.map((item) => <ProviderCard key={item.id} provider={item} favorite={favorites.includes(item.id)} onOpen={() => onProvider(item.id)} onFavorite={() => onToggleFavorite(item.id)} />)}</div></section>}</main>;
+}
+
+function getInitials(name: string) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toLocaleUpperCase("ru");
 }
 
 function ProviderListPage({ title, description, items, favorites, onBack, onProvider, onFavorite }: { title: string; description: string; items: Provider[]; favorites: string[]; onBack: () => void; onProvider: (id: string) => void; onFavorite: (id: string) => void }) {

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const companyApplications = sqliteTable("company_applications", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -23,3 +23,9 @@ export const companyApplications = sqliteTable("company_applications", {
   consentAt: text("consent_at").notNull(),
   createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
 });
+
+export const userFavorites = sqliteTable("user_favorites", {
+  userId: text("user_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [primaryKey({ columns: [table.userId, table.providerId] })]);
