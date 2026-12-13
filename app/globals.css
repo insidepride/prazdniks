@@ -118,6 +118,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .provider-card-modern:hover .provider-card-media img { transform: scale(1.025); }
 .provider-card-body { padding: 24px; }
 .provider-kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #2f5e51; }
+.event-guide-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); border-top: 1px solid #dfe2e4; border-left: 1px solid #dfe2e4; }
+.event-guide-card { display: flex; min-height: 220px; flex-direction: column; align-items: flex-start; border-right: 1px solid #dfe2e4; border-bottom: 1px solid #dfe2e4; padding: 24px; text-align: left; transition: background .25s ease, color .25s ease; }
+.event-guide-card > span { color: #8a9094; font-size: 11px; letter-spacing: .13em; }
+.event-guide-card > strong { margin-top: 34px; font-size: 22px; line-height: 1.08; letter-spacing: -.025em; }
+.event-guide-card > small { margin-top: 12px; color: #686d71; font-size: 13px; line-height: 1.55; }
+.event-guide-card > b { margin-top: auto; padding-top: 28px; color: #2f5e51; font-size: 12px; font-weight: 650; }
+.event-guide-card:hover, .event-guide-card:focus-visible { background: #18382f; color: white; }
+.event-guide-card:hover > span, .event-guide-card:hover > small, .event-guide-card:hover > b, .event-guide-card:focus-visible > span, .event-guide-card:focus-visible > small, .event-guide-card:focus-visible > b { color: #d3e2dc; }
+.profile-status { display: flex; align-items: center; gap: 7px; color: #6f7578; font-size: 11px; line-height: 1.4; }
+.profile-status.is-verified { color: #2f5e51; }
 .favorite-button { position: absolute; top: 12px; right: 12px; display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgba(255,255,255,.72); background: rgba(255,255,255,.88); color: #151718; backdrop-filter: blur(12px); }
 .favorite-button.is-active { border-color: #1f4439; background: #1f4439; color: white; }
 .provider-card-modern.is-list { display: grid; grid-template-columns: minmax(210px,.48fr) minmax(0,1fr); }
@@ -173,6 +183,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .provider-results.is-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
 }
 @media (max-width: 760px) {
+  .event-guide-grid { grid-template-columns: 1fr; }
+  .event-guide-card { min-height: 0; padding: 20px; }
+  .event-guide-card > strong { margin-top: 18px; }
+  .event-guide-card > b { padding-top: 18px; }
   .hero-gallery {
     display: grid;
     min-height: 0;
